@@ -125,6 +125,13 @@ export function http<T>(options: CustomRequestOptions) {
             })
             return reject(responseData.data)
           }
+
+          if (responseData.data !== undefined) {
+            return resolve(responseData.data)
+          }
+          if ((responseData as any).rows !== undefined) {
+            return resolve(responseData as any)
+          }
           return resolve(responseData.data)
         }
 

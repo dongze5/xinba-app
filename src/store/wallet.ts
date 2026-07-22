@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { getPointsBalance } from '@/api/points'
 
 export interface LedgerItem {
   type: 'recharge' | 'gen'
@@ -27,24 +28,35 @@ export const useWalletStore = defineStore(
       showRecharge.value = false
     }
 
-    // 初始积分
-    const points = ref(2860)
+    // 积分余额（以后端为准）
+    const points = ref(0)
 
-    // 账单流水
+    // 账单流水（本地展示）
     const ledger = ref<LedgerItem[]>([])
 
-    // 充值操作
-    const recharge = (v: number) => {
-      points.value += v
+    // 从后端同步积分余额
+    const refreshBalance = async () => {
+      try {
+        const res = await getPointsBalance()
+        points.value = res?.points ?? 0
+      }
+      catch (e) {
+        console.error('获取积分余额失败', e)
+      }
+    }
+
+    // 充值成功后：记录一条本地流水（展示用）并同步后端余额
+    const onRechargeSuccess = (amt: number) => {
       ledger.value.push({
         type: 'recharge',
         title: '积分充值',
-        amt: v,
+        amt,
         time: getNowStr(),
       })
+      refreshBalance()
     }
 
-    // 消费/扣减积分
+    // 消费/扣减积分（本地，智能生图等场景）
     const deductPoints = (v: number, title: string) => {
       if (points.value >= v) {
         points.value -= v
@@ -65,7 +77,8 @@ export const useWalletStore = defineStore(
       closeRecharge,
       points,
       ledger,
-      recharge,
+      refreshBalance,
+      onRechargeSuccess,
       deductPoints,
     }
   },

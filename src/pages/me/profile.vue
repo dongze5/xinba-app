@@ -1,5 +1,14 @@
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+
+const userPhone = computed(() => {
+  const info = userInfo.value as any || {}
+  const raw = info.phonenumber || info.phone || info.mobile || info.user?.phonenumber || (typeof info.username === 'string' && info.username.startsWith('1') && info.username.length === 11 ? info.username : '')
+  if (raw && typeof raw === 'string' && raw.length === 11) {
+    return raw.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')
+  }
+  return ''
+})
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/store/user'
 import { useWorksStore } from '@/store/works'
@@ -188,10 +197,10 @@ const handleSave = async () => {
       <view class="flex items-center justify-between py-3 border-b border-b-solid border-b-[#f0f2f5]">
         <text class="text-[15px] font-bold text-[#1a1a1a]">手机号码</text>
         <text
-          v-if="userInfo.username && userInfo.username.startsWith('1') && userInfo.username.length === 11"
+          v-if="userPhone"
           class="text-[15px] text-[#8c9199] font-semibold text-right"
         >
-          {{ userInfo.username.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') }}
+          {{ userPhone }}
         </text>
         <button
           v-else

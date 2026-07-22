@@ -85,6 +85,12 @@ const tabbarStore = reactive({
       return
     }
 
+    const normalizedPath = normalizeRoutePath(path)
+    // 容器页 /pages/index/index 包含多个 Tab 组件，如果当前已经在有效 Tab (如 '我的' Tab)，防止路由拦截误切回 0 (首页)
+    if (normalizedPath === '/pages/index/index' && this.curIdx >= 0 && this.curIdx < list.length) {
+      return
+    }
+
     const index = findTabbarIndexByPath(path)
     if (index >= 0) {
       this.setCurIdx(index)

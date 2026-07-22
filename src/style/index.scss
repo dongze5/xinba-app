@@ -47,3 +47,28 @@ button {
 button::after {
   border: none;
 }
+
+/* 彻底禁用移动端与微信小程序元素点击/长按时的系统默认透明蓝色高亮遮罩及文本高亮 */
+page,
+view,
+text,
+image,
+button,
+a {
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-touch-callout: none;
+}
+
+view,
+text,
+button,
+image {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: auto;
+  user-select: auto;
+}

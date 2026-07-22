@@ -40,6 +40,8 @@ onShow(async () => {
     } catch (error) {
       console.error('刷新个人信息失败:', error)
     }
+    // 同步后端积分余额
+    walletStore.refreshBalance()
   }
 })
 
