@@ -46,6 +46,66 @@ import { ref, watch, nextTick } from 'vue'
 
 const curIdx = computed(() => tabbarStore.curIdx)
 const { onTouchStart, onTouchEnd } = useSwipeTab(() => tabbarStore.curIdx, tabbarStore)
+
+import { useChatStore } from '@/store/chat'
+const chatStore = useChatStore()
+
+const homeTriggered = ref(false)
+const chatTriggered = ref(false)
+
+const onHomeRefresh = async () => {
+  homeTriggered.value = true
+  try {
+    await Promise.all([
+      chatStore.loadQuickEntries(),
+      chatStore.loadConversations(),
+    ])
+  }
+  catch (err) {
+    console.error('首页刷新失败:', err)
+  }
+  finally {
+    homeTriggered.value = false
+  }
+}
+
+const onChatRefresh = async () => {
+  chatTriggered.value = true
+  try {
+    await chatStore.loadConversations()
+  }
+  catch (err) {
+    console.error('聊天页刷新失败:', err)
+  }
+  finally {
+    chatTriggered.value = false
+  }
+}
+
+import { useWalletStore } from '@/store/wallet'
+import { useTokenStore } from '@/store/token'
+
+const walletStore = useWalletStore()
+const meTriggered = ref(false)
+
+const onMeRefresh = async () => {
+  meTriggered.value = true
+  const tokenStore = useTokenStore()
+  try {
+    if (tokenStore.hasLogin) {
+      await Promise.all([
+        userStore.fetchUserInfo(),
+        walletStore.refreshBalance(),
+      ])
+    }
+  }
+  catch (err) {
+    console.error('我的页面刷新失败:', err)
+  }
+  finally {
+    meTriggered.value = false
+  }
+}
 </script>
 
 <template>
@@ -60,6 +120,9 @@ const { onTouchStart, onTouchEnd } = useSwipeTab(() => tabbarStore.curIdx, tabba
       class="flex-1 min-h-0 w-full"
       scroll-y
       :show-scrollbar="false"
+      refresher-enabled
+      :refresher-triggered="homeTriggered"
+      @refresherrefresh="onHomeRefresh"
     >
       <HomeContent />
       <view class="h-28 w-full flex-shrink-0" />
@@ -70,6 +133,9 @@ const { onTouchStart, onTouchEnd } = useSwipeTab(() => tabbarStore.curIdx, tabba
       class="flex-1 min-h-0 w-full"
       scroll-y
       :show-scrollbar="false"
+      refresher-enabled
+      :refresher-triggered="chatTriggered"
+      @refresherrefresh="onChatRefresh"
     >
       <ChatList />
       <view class="h-28 w-full flex-shrink-0" />
@@ -90,6 +156,9 @@ const { onTouchStart, onTouchEnd } = useSwipeTab(() => tabbarStore.curIdx, tabba
       class="flex-1 min-h-0 w-full"
       scroll-y
       :show-scrollbar="false"
+      refresher-enabled
+      :refresher-triggered="meTriggered"
+      @refresherrefresh="onMeRefresh"
     >
       <MePage />
       <view class="h-28 w-full flex-shrink-0" />

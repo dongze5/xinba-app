@@ -14,10 +14,15 @@ export interface IModelItem {
   remark?: string
 }
 
-/** 会话信息 */
+/** 会话信息（后端 ChatSessionVo 返回） */
 export interface ISessionItem {
-  id: string
+  id: string | number
+  /** 后端实际返回的标题字段 */
+  sessionTitle?: string
+  /** 兼容别名（createSession 返回时映射为 sessionName） */
   sessionName?: string
+  /** 会话预览内容（预留） */
+  sessionContent?: string
   createTime?: string
   updateTime?: string
 }
@@ -36,6 +41,7 @@ export interface ISendDTO {
   model: string
   content: string
   sessionId?: string
+  sessionName?: string
   knowledgeId?: string
   enableThinking?: boolean
   enableInternet?: boolean

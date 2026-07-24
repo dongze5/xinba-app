@@ -36,7 +36,7 @@ const ratioTags = ['3:4', '1:1', '9:16', '16:9']
 const ratioSelected = ref('3:4')
 
 const quantity = ref(1)
-const pricePerImage = 10
+const pricePerImage = 50
 
 // 计算消费积分
 const totalCost = computed(() => quantity.value * pricePerImage)

@@ -21,6 +21,9 @@ export function http<T>(options: CustomRequestOptions) {
       // #endif
       // 响应成功
       success: async (res) => {
+        console.log(`🔥 [HTTP-RESPONSE] 接口: ${options.url} | 状态码: ${res.statusCode}`, {
+          raw_response: res.data,
+        })
         const responseData = res.data as IResponse<T>
         const { code } = responseData
 

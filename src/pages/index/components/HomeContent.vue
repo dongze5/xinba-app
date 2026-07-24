@@ -1,8 +1,10 @@
 <script lang="ts" setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import { useWorksStore } from '@/store/works'
 import { useChatStore } from '@/store/chat'
-import { getChatColor } from '@/constants/chat'
+import { getChatColor, getChatGradient } from '@/constants/chat'
+import { getQuickEntryList, type IQuickEntryItem } from '@/api/quickEntry'
 import { storeToRefs } from 'pinia'
 
 defineOptions({
@@ -12,7 +14,7 @@ defineOptions({
 const worksStore = useWorksStore()
 const chatStore = useChatStore()
 const { workMap } = storeToRefs(worksStore)
-const { conversations } = storeToRefs(chatStore)
+const { conversations, quickEntryMap } = storeToRefs(chatStore)
 
 const hotWorkIds = ['p1', 'p2', 'p3', 'p4']
 
@@ -53,12 +55,32 @@ const tickTypewriter = () => {
   typingTimer = setTimeout(tickTypewriter, speed)
 }
 
-onMounted(() => {
+onMounted(async () => {
   tickTypewriter()
+  try {
+    await Promise.all([
+      chatStore.loadQuickEntries(),
+      chatStore.loadConversations(),
+    ])
+  }
+  catch (err) {
+    console.error('首页加载数据失败:', err)
+  }
 })
 
 onUnmounted(() => {
   if (typingTimer) clearTimeout(typingTimer)
+})
+
+// 首页快捷入口（完全由后端接口配置决定）
+const quickEntries = computed(() => {
+  const map = quickEntryMap.value || {}
+  const list = Object.values(map)
+  return list.sort((a, b) => {
+    const sortA = typeof a.sort === 'number' ? a.sort : 999
+    const sortB = typeof b.sort === 'number' ? b.sort : 999
+    return sortA - sortB
+  })
 })
 
 // 跳转方法
@@ -72,12 +94,31 @@ const switchTabIdx = (idx: number) => {
   tabbarStore.setCurIdx(idx)
 }
 
-// 进入特定聊天（创建新会话）
+// 进入特定聊天（原搜索框逻辑：创建后端会话，行为保持不变）
 const goChat = async (name: string) => {
   const sessionId = await chatStore.initConversation(name)
   uni.navigateTo({
     url: `/pages/chat/detail?sessionId=${encodeURIComponent(sessionId)}&name=${encodeURIComponent(name)}`,
   })
+}
+
+// 点击四宫格卡片：进入该快捷入口配置的模型对话（纯前端内存装载，发送时才落库）
+const goEntryChat = (entry: IQuickEntryItem) => {
+  const tempSessionId = chatStore.initLocalConversation(entry)
+  uni.navigateTo({
+    url: `/pages/chat/detail?sessionId=${encodeURIComponent(tempSessionId)}&name=${encodeURIComponent(entry.name)}&modelName=${encodeURIComponent(entry.modelName || '')}`,
+  })
+}
+
+// 搜索框入口：默认使用「智能聊天」的快捷入口配置（与首页第一个卡片一致），未加载到时降级为普通会话
+const goSearchChat = () => {
+  const entry = quickEntryMap.value?.['智能聊天']
+  if (entry) {
+    goEntryChat(entry)
+  }
+  else {
+    goChat('智能聊天')
+  }
 }
 
 // 查看热门作品详情
@@ -87,20 +128,72 @@ const viewWork = (id: string) => {
   })
 }
 
+/** 精准解析并格式化后端接口返回的真实时间戳/时间字符串 */
+const formatTime = (t?: any): string => {
+  if (!t) return ''
+
+  let d: Date
+  if (t instanceof Date) {
+    d = t
+  }
+  else if (typeof t === 'number') {
+    d = new Date(t < 10000000000 ? t * 1000 : t)
+  }
+  else {
+    const str = String(t).trim()
+    if (!str) return ''
+    if (/^\d+$/.test(str)) {
+      const num = Number(str)
+      d = new Date(num < 10000000000 ? num * 1000 : num)
+    }
+    else {
+      d = new Date(str.replace('T', ' ').replace(/-/g, '/'))
+    }
+  }
+
+  if (Number.isNaN(d.getTime())) {
+    return ''
+  }
+
+  const now = new Date()
+  const isToday = d.getFullYear() === now.getFullYear()
+    && d.getMonth() === now.getMonth()
+    && d.getDate() === now.getDate()
+
+  const hours = String(d.getHours()).padStart(2, '0')
+  const minutes = String(d.getMinutes()).padStart(2, '0')
+
+  if (isToday) {
+    return `${hours}:${minutes}`
+  }
+
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${month}-${day} ${hours}:${minutes}`
+  }
+
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
 // 动态获取真正互动过的最近会话列表 (至多3条)
 const recentChats = computed(() => {
   return Object.values(conversations.value)
     .map((conv) => {
       const lastMsg = conv.msgs && conv.msgs.length > 0 ? conv.msgs[conv.msgs.length - 1] : null
-      const hasInteractive = conv.msgs && conv.msgs.some(msg => msg.m === true)
+      // 已有后端会话（非临时 ID）或本地临时会话已有发言，均视为有效互动
+      const hasInteractive = !conv.sessionId.startsWith('local_') || (conv.msgs && conv.msgs.some(msg => msg.m === true))
       const color = getChatColor(conv.name)
+      const gradient = getChatGradient(conv.name)
 
       return {
         sessionId: conv.sessionId,
         name: conv.name,
         color,
-        intro: lastMsg ? lastMsg.t : '',
-        time: '刚刚',
+        gradient,
+        intro: lastMsg ? lastMsg.t : (conv.intro || ''),
+        time: formatTime(conv.time) || '刚刚',
         hasInteractive,
       }
     })
@@ -123,7 +216,7 @@ const recentChats = computed(() => {
       <!-- 搜索引导框 (白底扁平胶囊设计，点击进入智能聊天详情页) -->
       <view
         class="mb-4 flex items-center bg-white border border-solid border-[#e4e6eb]/65 rounded-full px-4.5 py-2.5 shadow-sm active:bg-gray-100/60 cursor-pointer"
-        @click="goChat('智能创作助手')"
+        @click="goSearchChat"
       >
         <view class="i-carbon-search text-base text-[#8c9199] mr-2.5 flex-shrink-0" />
         <view class="flex items-center text-[13px] text-[#b2b8c2] font-medium leading-none">
@@ -145,35 +238,19 @@ const recentChats = computed(() => {
         </view>
       </view>
 
-      <!-- 四宫格功能 -->
+      <!-- 四宫格功能（卡片顺序/名称/图标/绑定模型来自后端配置，视觉样式保持原样） -->
       <view class="mt-4 grid grid-cols-4 gap-3">
         <view
+          v-for="entry in quickEntries"
+          :key="entry.id"
           class="flex flex-col items-center gap-2 rounded-2xl bg-white py-4 shadow-sm active:bg-gray-100 cursor-pointer"
-          @click="goChat('智能创作助手')"
+          @click="goEntryChat(entry)"
         >
-          <view class="i-carbon-chat text-xl text-[#22D386]" />
-          <span class="text-xs font-medium text-[#333333]">智能聊天</span>
-        </view>
-        <view
-          class="flex flex-col items-center gap-2 rounded-2xl bg-white py-4 shadow-sm active:bg-gray-100 cursor-pointer"
-          @click="goChat('策划脑暴')"
-        >
-          <view class="i-carbon-idea text-xl text-[#22D386]" />
-          <span class="text-xs font-medium text-[#333333]">策划脑暴</span>
-        </view>
-        <view
-          class="flex flex-col items-center gap-2 rounded-2xl bg-white py-4 shadow-sm active:bg-gray-100 cursor-pointer"
-          @click="goChat('智能翻译')"
-        >
-          <view class="i-carbon-globe text-xl text-[#22D386]" />
-          <span class="text-xs font-medium text-[#333333]">智能翻译</span>
-        </view>
-        <view
-          class="flex flex-col items-center gap-2 rounded-2xl bg-white py-4 shadow-sm active:bg-gray-100 cursor-pointer"
-          @click="goChat('周易八卦')"
-        >
-          <view class="i-carbon-compass text-xl text-[#22D386]" />
-          <span class="text-xs font-medium text-[#333333]">周易八卦</span>
+          <view
+            :class="[entry.icon || 'i-carbon-chat', 'text-xl']"
+            :style="{ color: entry.color || '#22D386' }"
+          />
+          <span class="text-xs font-medium text-[#333333]">{{ entry.name }}</span>
         </view>
       </view>
 
@@ -196,7 +273,7 @@ const recentChats = computed(() => {
           >
             <view
               class="h-12 w-12 flex items-center justify-center rounded-full text-lg font-bold text-white flex-shrink-0"
-              :style="{ backgroundColor: chat.color }"
+              :style="{ background: chat.gradient }"
             >
               {{ chat.name[0] }}
             </view>

@@ -53,6 +53,7 @@ export function sseRequest(options: SSEOptions): SSEController {
     method: 'POST',
     data,
     header,
+    responseType: 'arraybuffer',
     enableChunked: true,
     timeout: 120000,
     success: () => {
@@ -74,6 +75,8 @@ export function sseRequest(options: SSEOptions): SSEController {
 
   /** 解析 buffer 中的完整 SSE 事件 */
   function flushBuffer() {
+    // 归一化换行符，兼容 Windows/Spring SseEmitter 的 \r\n\r\n 分隔符
+    buffer = buffer.replace(/\r\n/g, '\n')
     // SSE 格式：event:xxx\ndata:xxx\n\n
     const parts = buffer.split('\n\n')
     // 最后一段可能不完整，留在 buffer

@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { useChatStore } from '@/store/chat'
-import { getChatColor } from '@/constants/chat'
+import { getChatColor, getChatGradient } from '@/constants/chat'
 import { storeToRefs } from 'pinia'
 
 defineOptions({
@@ -17,26 +18,80 @@ definePage({
 const chatStore = useChatStore()
 const { conversations } = storeToRefs(chatStore)
 
+// 进入列表页立即从后端拉取会话列表（首次 onLoad + 每次 onShow 切回都拉，确保实时刷新接口）
+onLoad(() => {
+  chatStore.loadConversations()
+})
+onShow(() => {
+  chatStore.loadConversations()
+})
+
+/** 精准解析并格式化后端接口返回的真实时间戳/时间字符串，完美兼容 13 位数字毫秒 */
+const formatTime = (t?: any): string => {
+  if (!t) return ''
+
+  let d: Date
+  if (t instanceof Date) {
+    d = t
+  }
+  else if (typeof t === 'number') {
+    // 关键修正：13 位/10 位数字毫秒时间戳原生解析
+    d = new Date(t < 10000000000 ? t * 1000 : t)
+  }
+  else {
+    const str = String(t).trim()
+    if (!str) return ''
+    if (/^\d+$/.test(str)) {
+      const num = Number(str)
+      d = new Date(num < 10000000000 ? num * 1000 : num)
+    }
+    else {
+      d = new Date(str.replace('T', ' ').replace(/-/g, '/'))
+    }
+  }
+
+  if (Number.isNaN(d.getTime())) {
+    return ''
+  }
+
+  const now = new Date()
+  const isToday = d.getFullYear() === now.getFullYear()
+    && d.getMonth() === now.getMonth()
+    && d.getDate() === now.getDate()
+
+  const hours = String(d.getHours()).padStart(2, '0')
+  const minutes = String(d.getMinutes()).padStart(2, '0')
+
+  if (isToday) {
+    return `${hours}:${minutes}`
+  }
+
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${month}-${day} ${hours}:${minutes}`
+  }
+
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
 // 动态从 store 的 conversations 映射出最近的聊天记录列表
 const chatList = computed(() => {
   return Object.values(conversations.value)
     .map((conv) => {
-      const lastMsg = conv.msgs && conv.msgs.length > 0 ? conv.msgs[conv.msgs.length - 1] : null
-      // 必须有用户主动发送的消息才算聊过
-      const hasInteractive = conv.msgs && conv.msgs.some(msg => msg.m === true)
       const color = getChatColor(conv.name)
-
+      const gradient = getChatGradient(conv.name)
       return {
         sessionId: conv.sessionId,
         name: conv.name,
         color,
-        intro: lastMsg ? lastMsg.t : '暂无对话内容',
-        time: '刚刚',
+        gradient,
+        intro: conv.intro || '暂无对话内容',
+        time: formatTime(conv.time),
         unread: 0,
-        hasInteractive,
       }
     })
-    .filter(chat => chat.hasInteractive)
     .reverse() // 最新的在前面
 })
 
@@ -47,7 +102,25 @@ const goDetail = (sessionId: string, name: string) => {
   })
 }
 
-// 推荐助手列表
+// 删除会话
+const handleDelete = (sessionId: string, name: string) => {
+  uni.showModal({
+    title: '删除提示',
+    content: `确定要删除与“${name}”的聊天记录吗？`,
+    confirmColor: '#FF4D4F',
+    success: async (res) => {
+      if (res.confirm) {
+        await chatStore.deleteConversation(sessionId)
+        uni.showToast({
+          title: '删除成功',
+          icon: 'success',
+        })
+      }
+    },
+  })
+}
+
+// 推荐助手列表（保持原样，未做动态改造）
 const recommendAssistants = [
   { name: '智能创作助手', icon: 'i-carbon-chat', color: '#22D386', desc: '撰写文章、灵感写作' },
   { name: '智能翻译', icon: 'i-carbon-globe', color: '#2F86FF', desc: '30+语言一键互译' },
@@ -79,10 +152,11 @@ const startRecommendedChat = async (name: string) => {
           :key="chat.sessionId"
           class="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm active:bg-gray-50"
           @click="goDetail(chat.sessionId, chat.name)"
+          @longpress="handleDelete(chat.sessionId, chat.name)"
         >
           <view
             class="h-12 w-12 flex items-center justify-center rounded-full text-lg font-bold text-white flex-shrink-0"
-            :style="{ backgroundColor: chat.color }"
+            :style="{ background: chat.gradient }"
           >
             {{ chat.name[0] }}
           </view>

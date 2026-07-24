@@ -19,6 +19,14 @@ export interface IPointsLedgerItem {
   balance: number
   title: string
   refOrderNo: string
+  /** 消费类型: chat=AI对话, image=AI生图 */
+  consumeType?: string
+  /** 消耗Tokens数 */
+  tokens?: number
+  /** 使用的模型名称 */
+  modelName?: string
+  /** 会话ID（AI对话关联的会话） */
+  conversationId?: string
   /** 创建时间（后端返回时间戳数字或字符串） */
   createTime: number | string
 }
