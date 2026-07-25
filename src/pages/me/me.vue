@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useWalletStore } from '@/store/wallet'
 import { useWorksStore } from '@/store/works'
 import { storeToRefs } from 'pinia'
@@ -57,6 +57,9 @@ const refreshMe = async () => {
   }
 }
 defineExpose({ refreshMe })
+
+// 首次挂载即拉取最新数据（已登录拉接口，未登录清本地缓存），保证底层 store 干净
+onMounted(refreshMe)
 
 // 页面跳转
 const goPage = (url: string) => {
@@ -130,7 +133,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
       <view>
         <view class="text-xs opacity-90">我的积分</view>
         <view class="mt-2.5 text-3xl font-extrabold flex items-baseline">
-          {{ fmt(points) }}
+          {{ tokenStore.hasLogin ? fmt(points) : '0' }}
           <span class="text-xs font-semibold ml-1.5 opacity-90">积分</span>
         </view>
       </view>
@@ -148,21 +151,21 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
         class="flex flex-1 flex-col items-center justify-center border-r border-r-solid border-r-[#f0f2f5] cursor-pointer"
         @click="requireLogin(() => goPage('/pages/me/works?type=myworks'))"
       >
-        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ myWorks.length }}</span>
+        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ tokenStore.hasLogin ? myWorks.length : 0 }}</span>
         <span class="mt-0.5 text-xs text-[#8c9199]">作品</span>
       </view>
       <view
         class="flex flex-1 flex-col items-center justify-center border-r border-r-solid border-r-[#f0f2f5] cursor-pointer"
         @click="requireLogin(() => goPage('/pages/me/works?type=collected'))"
       >
-        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ collectList.length }}</span>
+        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ tokenStore.hasLogin ? collectList.length : 0 }}</span>
         <span class="mt-0.5 text-xs text-[#8c9199]">收藏</span>
       </view>
       <view
         class="flex flex-1 flex-col items-center justify-center cursor-pointer"
         @click="requireLogin(() => goPage('/pages/me/works?type=downloads'))"
       >
-        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ downloads.length }}</span>
+        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ tokenStore.hasLogin ? downloads.length : 0 }}</span>
         <span class="mt-0.5 text-xs text-[#8c9199]">已下载</span>
       </view>
     </view>
@@ -176,7 +179,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
         <view class="i-carbon-wallet text-lg text-[#22D386]" />
         <span class="text-[#1a1a1a]">我的积分</span>
         <span class="ml-auto text-xs text-[#8c9199] flex items-center">
-          {{ fmt(points) }} &nbsp;›
+          {{ tokenStore.hasLogin ? fmt(points) : '0' }} &nbsp;›
         </span>
       </view>
 

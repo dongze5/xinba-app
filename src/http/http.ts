@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 import { useTokenStore } from '@/store/token'
 import { isDoubleTokenMode } from '@/utils'
 import { toLoginPage } from '@/utils/toLoginPage'
+import { tabbarStore } from '@/tabbar/store'
 import { ResultEnum } from './tools/enum'
 
 // 刷新 token 状态管理
@@ -39,6 +40,8 @@ export function http<T>(options: CustomRequestOptions) {
             }
             // 单token模式：清理用户信息和本地缓存
             await tokenStore.logout()
+            // 重置 tab 到首页，避免 reLaunch 后 tabbar 单例 curIdx 残留（停在失效前的当前 tab）
+            tabbarStore.setCurIdx(0)
             // 小程序无独立登录页，提示用户后重新初始化小程序到首页（关闭所有页面，回到初始态）
             uni.showToast({
               title: '登录已失效',

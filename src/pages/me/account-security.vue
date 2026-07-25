@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useUserStore } from '@/store/user'
 import { useTokenStore } from '@/store/token'
 import { cancelAccount } from '@/api/login'
+import { tabbarStore } from '@/tabbar/store'
 
 defineOptions({
   name: 'AccountSecurityPage',
@@ -30,6 +31,7 @@ const onLogout = () => {
     success: async (res) => {
       if (res.confirm) {
         await tokenStore.logout()
+        tabbarStore.setCurIdx(0)
         uni.showToast({ title: '已退出登录', icon: 'success' })
         setTimeout(() => uni.reLaunch({ url: '/pages/index/index' }), 600)
       }
@@ -50,6 +52,7 @@ const onCancelAccount = () => {
           await cancelAccount()
           // 后端已清会话 + 软删用户，本地状态同步清理
           await tokenStore.logout()
+          tabbarStore.setCurIdx(0)
           uni.hideLoading()
           uni.showToast({ title: '账号已注销', icon: 'success' })
           setTimeout(() => uni.reLaunch({ url: '/pages/index/index' }), 600)

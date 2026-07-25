@@ -10,6 +10,7 @@ import { getHotWorkList, type IHotWorkItem } from '@/api/hotWork'
 import { getHomeBannerList, type IHomeBannerItem } from '@/api/homeBanner'
 import { storeToRefs } from 'pinia'
 import { useRequireLogin } from '@/composables/useRequireLogin'
+import { useTokenStore } from '@/store/token'
 
 defineOptions({
   name: 'HomeContent',
@@ -18,6 +19,7 @@ defineOptions({
 const chatStore = useChatStore()
 const { conversations, quickEntryMap } = storeToRefs(chatStore)
 const { requireLogin } = useRequireLogin()
+const tokenStore = useTokenStore()
 
 const placeholderTexts = [
   '搜索智能助手或提出您的问题...',
@@ -275,6 +277,9 @@ const recentChats = computed(() => {
     .reverse()
     .slice(0, 1)
 })
+
+// 未登录/已注销：不展示任何最近对话，避免底层 store 清零时序竞态导致的旧数据闪现
+const safeRecentChats = computed(() => (tokenStore.hasLogin ? recentChats.value : []))
 </script>
 
 <template>
@@ -380,10 +385,10 @@ const recentChats = computed(() => {
 
       <!-- 动态展示真实最近对话 -->
       <view class="mt-3 flex flex-col gap-3">
-        <template v-if="recentChats.length > 0">
+        <template v-if="safeRecentChats.length > 0">
           <view
-            v-for="chat in recentChats"
-            :key="chat.sessionId"
+            v-for="chat in safeRecentChats"
+              :key="chat.sessionId"
             class="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm active:bg-gray-50 cursor-pointer"
             @click="requireLogin(() => uni.navigateTo({ url: `/pages/chat/detail?sessionId=${encodeURIComponent(chat.sessionId)}&name=${encodeURIComponent(chat.name)}` }))"
           >

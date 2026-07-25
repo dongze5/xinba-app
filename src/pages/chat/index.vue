@@ -5,6 +5,7 @@ import { useChatStore } from '@/store/chat'
 import { getChatColor, getChatGradient } from '@/constants/chat'
 import { storeToRefs } from 'pinia'
 import { useRequireLogin } from '@/composables/useRequireLogin'
+import { useTokenStore } from '@/store/token'
 
 defineOptions({
   name: 'ChatList',
@@ -19,6 +20,7 @@ definePage({
 const chatStore = useChatStore()
 const { conversations } = storeToRefs(chatStore)
 const { requireLogin } = useRequireLogin()
+const tokenStore = useTokenStore()
 
 // 进入列表页立即从后端拉取会话列表
 // （常驻子组件 onShow 不触发，统一由父页面 index.vue 在切 tab / 冷启动时通过 refreshChat 调用）
@@ -99,6 +101,9 @@ const chatList = computed(() => {
     .reverse() // 最新的在前面
 })
 
+// 未登录/已注销：不展示会话列表，避免旧数据闪现
+const safeChatList = computed(() => (tokenStore.hasLogin ? chatList.value : []))
+
 // 跳转到聊天详情
 const goDetail = (sessionId: string, name: string) => {
   uni.navigateTo({
@@ -134,9 +139,9 @@ const handleDelete = (sessionId: string, name: string) => {
 
     <!-- 会话列表 -->
     <view class="mt-3 flex flex-col gap-3">
-      <template v-if="chatList.length > 0">
+      <template v-if="safeChatList.length > 0">
         <view
-          v-for="chat in chatList"
+          v-for="chat in safeChatList"
           :key="chat.sessionId"
           class="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm active:bg-gray-50"
           @click="requireLogin(() => goDetail(chat.sessionId, chat.name))"
