@@ -66,8 +66,15 @@ function findTabbarIndexByPath(path?: string) {
  * 使用reactive简单状态，而不是 pinia 全局状态
  */
 const tabbarStore = reactive({
+  // #ifdef MP-WEIXIN
+  // 小程序冷启动强制默认首页，不读取上次停留的 tab
+  curIdx: 0,
+  prevIdx: 0,
+  // #ifndef MP-WEIXIN
   curIdx: uni.getStorageSync('app-tabbar-index') || 0,
   prevIdx: uni.getStorageSync('app-tabbar-index') || 0,
+  // #endif
+  // #endif
   setCurIdx(idx: number) {
     this.curIdx = idx
     uni.setStorageSync('app-tabbar-index', idx)

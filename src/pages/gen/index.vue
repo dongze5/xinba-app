@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useWalletStore } from '@/store/wallet'
 import { useWorksStore } from '@/store/works'
 import { storeToRefs } from 'pinia'
+import { useRequireLogin } from '@/composables/useRequireLogin'
 import { onShow } from '@dcloudio/uni-app'
 
 defineOptions({
@@ -18,17 +19,31 @@ definePage({
 const walletStore = useWalletStore()
 const worksStore = useWorksStore()
 const { points } = storeToRefs(walletStore)
+const { requireLogin } = useRequireLogin()
 
 // 表单状态
 const prompt = ref('')
 
-onShow(() => {
+// 从「以此生成」等跨页跳转带入的待填内容（pendingPrompt / pendingRatio）。
+// 抽成函数，供父页面 index 在切到生图 Tab 时主动调用——作为首页内部组件时 onShow 不会自动触发。
+function applyPending() {
   const pending = uni.getStorageSync('pendingPrompt')
   if (pending) {
     prompt.value = pending
     uni.removeStorageSync('pendingPrompt')
   }
+  const pendingRatio = uni.getStorageSync('pendingRatio')
+  if (pendingRatio) {
+    ratioSelected.value = pendingRatio
+    uni.removeStorageSync('pendingRatio')
+  }
+}
+
+onShow(() => {
+  applyPending()
 })
+
+defineExpose({ applyPending })
 const styleTags = ['小清新', '水彩', '插画', '写实', '二次元', '动漫', '3D', '水墨', '像素']
 const styleSelected = ref('小清新')
 
@@ -143,22 +158,22 @@ const viewDetail = (id: string) => {
     </view>
 
     <!-- 选择风格 (支持横向滑动不换行) -->
-    <view class="mt-4">
-      <view class="text-sm font-bold text-[#1a1a1a] mb-2.5">选择风格</view>
-      <scroll-view scroll-x class="w-full" :show-scrollbar="false">
-        <view class="flex items-center gap-2.5 py-1">
-          <view
-            v-for="style in styleTags"
-            :key="style"
-            class="flex-shrink-0 text-xs font-semibold px-4 py-2 rounded-full border border-solid transition-all active:scale-95 cursor-pointer"
-            :class="styleSelected === style ? 'bg-white border-[#22D386] text-[#22D386]' : 'bg-white border-[#e4e6eb] text-[#8c9199]'"
-            @click="styleSelected = style"
-          >
-            {{ style }}
-          </view>
-        </view>
-      </scroll-view>
-    </view>
+<!--    <view class="mt-4">-->
+<!--      <view class="text-sm font-bold text-[#1a1a1a] mb-2.5">选择风格</view>-->
+<!--      <scroll-view scroll-x class="w-full" :show-scrollbar="false">-->
+<!--        <view class="flex items-center gap-2.5 py-1">-->
+<!--          <view-->
+<!--            v-for="style in styleTags"-->
+<!--            :key="style"-->
+<!--            class="flex-shrink-0 text-xs font-semibold px-4 py-2 rounded-full border border-solid transition-all active:scale-95 cursor-pointer"-->
+<!--            :class="styleSelected === style ? 'bg-white border-[#22D386] text-[#22D386]' : 'bg-white border-[#e4e6eb] text-[#8c9199]'"-->
+<!--            @click="styleSelected = style"-->
+<!--          >-->
+<!--            {{ style }}-->
+<!--          </view>-->
+<!--        </view>-->
+<!--      </scroll-view>-->
+<!--    </view>-->
 
     <!-- 提示词卡片 (大白卡片包裹) -->
     <view class="mt-4 rounded-2xl bg-white p-4.5 shadow-sm">
@@ -166,12 +181,12 @@ const viewDetail = (id: string) => {
         v-model="prompt"
         placeholder="例如：清晨的咖啡馆，阳光透过窗户，绿植与点心，温柔的色调"
         placeholder-class="text-[#b2b8c2]"
-        :maxlength="200"
-        class="w-full h-28 text-[15px] leading-relaxed text-[#1a1a1a] outline-none"
+        :maxlength="500"
+        class="w-full h-40 text-[15px] leading-relaxed text-[#1a1a1a] outline-none"
       />
       <view class="flex justify-between items-center mt-2 text-[10px] text-[#b2b8c2]">
         <text>支持中文描述，越具体越好</text>
-        <text>{{ prompt.length }}/200</text>
+        <text>{{ prompt.length }}/500</text>
       </view>
     </view>
 
@@ -212,7 +227,7 @@ const viewDetail = (id: string) => {
       <button
         class="w-full h-13 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#22D386] text-white text-base font-bold shadow-md transition-all active:scale-98 border-none"
         :disabled="isGenerating"
-        @click="handleGenerate"
+        @click="requireLogin(() => handleGenerate())"
       >
         <view v-if="isGenerating" class="i-carbon-progress-bar-round animate-spin text-lg" />
 <!--        <view v-else class="i-carbon-star text-lg" />-->
@@ -257,7 +272,7 @@ const viewDetail = (id: string) => {
               background: `linear-gradient(135deg, ${item.color}, #ffe5db)`,
               aspectRatio: item.ratio.replace(':', '/')
             }"
-            @click="viewDetail(item.id)"
+            @click="requireLogin(() => viewDetail(item.id))"
           >
             <span class="bg-black/15 px-2.5 py-1 rounded-lg">查看详情 ➔</span>
           </view>

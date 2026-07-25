@@ -48,6 +48,13 @@ export function logout() {
 }
 
 /**
+ * 注销当前账号（软删除 + 清会话）
+ */
+export function cancelAccount() {
+  return http.delete<void>('/user/cancelAccount')
+}
+
+/**
  * 修改用户资料
  */
 export function updateProfile(data: IUpdateProfile) {

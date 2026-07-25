@@ -130,10 +130,6 @@ export const useTokenStore = defineStore(
         const res = await _login(loginForm)
         console.log('普通登录-res: ', res)
         await _postLogin(res)
-        uni.showToast({
-          title: '登录成功',
-          icon: 'success',
-        })
         return res
       }
       catch (error) {
@@ -159,10 +155,6 @@ export const useTokenStore = defineStore(
         const res = await _wxLogin(code)
         console.log('微信登录-res: ', res)
         await _postLogin(res)
-        uni.showToast({
-          title: '登录成功',
-          icon: 'success',
-        })
         return res
       }
       catch (error) {

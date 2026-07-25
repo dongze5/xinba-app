@@ -1,13 +1,12 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { tabbarStore } from '@/tabbar/store'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import HomeContent from './components/HomeContent.vue'
 import ChatList from '../chat/index.vue'
 import GenPage from '../gen/index.vue'
 import MePage from '../me/me.vue'
 import Tabbar from '@/tabbar/index.vue'
-import { useSwipeTab } from '@/composables/useSwipeTab'
 import RechargePopup from '@/components/RechargePopup.vue'
 
 defineOptions({
@@ -42,16 +41,20 @@ onLoad((options: Record<string, string | undefined>) => {
   }
 })
 
-import { ref, watch, nextTick } from 'vue'
+import { ref } from 'vue'
 
 const curIdx = computed(() => tabbarStore.curIdx)
-const { onTouchStart, onTouchEnd } = useSwipeTab(() => tabbarStore.curIdx, tabbarStore)
+
+// 跨 Tab 状态保持：4 个 Tab 的 scroll-view 始终渲染，非活动页用 translateX 移出视口（而非 display:none）。
+// 这样 scroll-view 内部真实滚动位置/输入/下拉刷新状态会被小程序完整保留，切回时零丢失，无需任何 scroll-top 恢复。
 
 import { useChatStore } from '@/store/chat'
 const chatStore = useChatStore()
 
 const homeTriggered = ref(false)
 const chatTriggered = ref(false)
+const homeContentRef = ref()
+const genPageRef = ref()
 
 const onHomeRefresh = async () => {
   homeTriggered.value = true
@@ -59,6 +62,8 @@ const onHomeRefresh = async () => {
     await Promise.all([
       chatStore.loadQuickEntries(),
       chatStore.loadConversations(),
+      homeContentRef.value?.refreshHotWorks(),
+      homeContentRef.value?.refreshHotBanners(),
     ])
   }
   catch (err) {
@@ -106,63 +111,74 @@ const onMeRefresh = async () => {
     meTriggered.value = false
   }
 }
+
+// 回到首页 / 切到生图 Tab 时，主动把「以此生成」带入的 pendingPrompt 转发给生图页
+// （GenPage 作为首页内部组件，其 onShow 不会自动触发，必须由父页面手动调用）
+onShow(() => {
+  if (curIdx.value === 2) genPageRef.value?.applyPending()
+})
+watch(curIdx, (v) => {
+  if (v === 2) genPageRef.value?.applyPending()
+})
 </script>
 
 <template>
   <view
     class="h-screen w-full flex flex-col overflow-hidden bg-[#f5f7f9] relative"
-    @touchstart="onTouchStart"
-    @touchend="onTouchEnd"
   >
-    <!-- 4个平行的局部滚动视图 (完全物理隔离滚动位置，绝对防止切换Tab时高度计算崩塌或重置归零) -->
-    <scroll-view
-      v-show="curIdx === 0"
-      class="flex-1 min-h-0 w-full"
-      scroll-y
-      :show-scrollbar="false"
-      refresher-enabled
-      :refresher-triggered="homeTriggered"
-      @refresherrefresh="onHomeRefresh"
-    >
-      <HomeContent />
-      <view class="h-28 w-full flex-shrink-0" />
-    </scroll-view>
+    <!-- 4 个 Tab 始终渲染（无 display:none，滚动/输入/下拉刷新状态完整保留）。
+         采用横向 flex 行 + 整体平移容器：切换时当前页向左退、目标页从右跟随进，标准横滑动效 -->
+    <view class="relative flex-1 min-h-0 w-full overflow-hidden">
+      <view
+        class="flex h-full transition-transform duration-300"
+        :style="{ width: '400%', transform: 'translateX(-' + (curIdx * 25) + '%)' }"
+      >
+        <scroll-view
+          class="h-full w-1/4 flex-shrink-0"
+          scroll-y
+          :show-scrollbar="false"
+          refresher-enabled
+          :refresher-triggered="homeTriggered"
+          @refresherrefresh="onHomeRefresh"
+        >
+          <HomeContent ref="homeContentRef" />
+          <view class="h-28 w-full flex-shrink-0" />
+        </scroll-view>
 
-    <scroll-view
-      v-show="curIdx === 1"
-      class="flex-1 min-h-0 w-full"
-      scroll-y
-      :show-scrollbar="false"
-      refresher-enabled
-      :refresher-triggered="chatTriggered"
-      @refresherrefresh="onChatRefresh"
-    >
-      <ChatList />
-      <view class="h-28 w-full flex-shrink-0" />
-    </scroll-view>
+        <scroll-view
+          class="h-full w-1/4 flex-shrink-0"
+          scroll-y
+          :show-scrollbar="false"
+          refresher-enabled
+          :refresher-triggered="chatTriggered"
+          @refresherrefresh="onChatRefresh"
+        >
+          <ChatList />
+          <view class="h-28 w-full flex-shrink-0" />
+        </scroll-view>
 
-    <scroll-view
-      v-show="curIdx === 2"
-      class="flex-1 min-h-0 w-full"
-      scroll-y
-      :show-scrollbar="false"
-    >
-      <GenPage />
-      <view class="h-28 w-full flex-shrink-0" />
-    </scroll-view>
+        <scroll-view
+          class="h-full w-1/4 flex-shrink-0"
+          scroll-y
+          :show-scrollbar="false"
+        >
+          <GenPage ref="genPageRef" />
+          <view class="h-28 w-full flex-shrink-0" />
+        </scroll-view>
 
-    <scroll-view
-      v-show="curIdx === 3"
-      class="flex-1 min-h-0 w-full"
-      scroll-y
-      :show-scrollbar="false"
-      refresher-enabled
-      :refresher-triggered="meTriggered"
-      @refresherrefresh="onMeRefresh"
-    >
-      <MePage />
-      <view class="h-28 w-full flex-shrink-0" />
-    </scroll-view>
+        <scroll-view
+          class="h-full w-1/4 flex-shrink-0"
+          scroll-y
+          :show-scrollbar="false"
+          refresher-enabled
+          :refresher-triggered="meTriggered"
+          @refresherrefresh="onMeRefresh"
+        >
+          <MePage />
+          <view class="h-28 w-full flex-shrink-0" />
+        </scroll-view>
+      </view>
+    </view>
 
     <!-- 悬浮胶囊 Tabbar 永久常驻底部，体验丝般顺滑 -->
     <Tabbar />

@@ -2,6 +2,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { useChatStore } from '@/store/chat'
 import { storeToRefs } from 'pinia'
+import { useRequireLogin } from '@/composables/useRequireLogin'
 
 defineOptions({
   name: 'ChatDetail',
@@ -15,6 +16,7 @@ definePage({
 
 const chatStore = useChatStore()
 const { conversations, isStreaming, modelList, currentModel } = storeToRefs(chatStore)
+const { requireLogin } = useRequireLogin()
 
 // 路由参数
 const sessionId = ref('')
@@ -333,7 +335,7 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
               v-for="chip in currentChat.chips"
               :key="chip"
               class="bg-white border border-solid border-[#E5E5E5] text-[#07C160] text-xs px-3.5 py-2 rounded-2xl shadow-sm active:bg-[#F2FBF6]"
-              @click="clickChip(chip)"
+              @click="requireLogin(() => clickChip(chip))"
             >
               {{ chip }}
             </span>
@@ -379,7 +381,7 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
             :class="model.modelName === currentModel
               ? 'bg-[#22D386] border-[#22D386] text-white font-bold'
               : 'border-[#E5E5E5] text-[#666]'"
-            @click="selectModel(model.modelName)"
+            @click="requireLogin(() => selectModel(model.modelName))"
           >
             {{ model.modelDescribe || model.modelName }}
           </view>
@@ -401,7 +403,7 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
         <button
           class="h-9 w-9 flex items-center justify-center rounded-full flex-shrink-0 active:opacity-90 transition-colors"
           :class="isStreaming ? 'bg-[#FF6B6B]' : 'bg-[#22D386]'"
-          @click="isStreaming ? handleStop() : handleSend()"
+          @click="requireLogin(() => isStreaming ? handleStop() : handleSend())"
         >
           <view
             class="text-base text-white"

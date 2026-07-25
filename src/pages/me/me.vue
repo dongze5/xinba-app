@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useWalletStore } from '@/store/wallet'
 import { useWorksStore } from '@/store/works'
 import { storeToRefs } from 'pinia'
+import { getChatGradient } from '@/constants/chat'
 
 defineOptions({
   name: 'MePage',
@@ -26,6 +27,7 @@ const fmt = (num: number) => num.toLocaleString('en-US')
 
 import { useUserStore } from '@/store/user'
 import { useTokenStore } from '@/store/token'
+import { useRequireLogin } from '@/composables/useRequireLogin'
 import { onShow } from '@dcloudio/uni-app'
 
 const userStore = useUserStore()
@@ -42,6 +44,12 @@ onShow(async () => {
     }
     // 同步后端积分余额
     walletStore.refreshBalance()
+  } else {
+    // 未登录/已注销：本地持久化的积分与作品统计不应再展示旧账号数据
+    walletStore.points = 0
+    worksStore.myWorks = []
+    worksStore.collected = []
+    worksStore.downloads = []
   }
 })
 
@@ -50,25 +58,12 @@ const goPage = (url: string) => {
   uni.navigateTo({ url })
 }
 
-// 触发微信小程序一键登录
-const doWxLogin = async () => {
-  uni.showLoading({ title: '登录中...' })
-  try {
-    await tokenStore.wxLogin()
-  } catch (error) {
-    console.error('微信登录失败', error)
-  } finally {
-    uni.hideLoading()
-  }
-}
+// 统一的登录态拦截（已注销账号重登会被后端拦截并提示"该账号已注销"）
+const { requireLogin } = useRequireLogin()
 
-// 个人资料卡片点击拦截
-const handleCardClick = async () => {
-  if (userInfo.value.userId !== -1) {
-    goPage('/pages/me/profile')
-  } else {
-    await doWxLogin()
-  }
+// 个人资料卡片点击：统一走登录态拦截入口
+const handleCardClick = () => {
+  requireLogin(() => goPage('/pages/me/profile'))
 }
 
 
@@ -83,11 +78,6 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
     // 模拟快捷登录
     const virtualPhone = `1380000${code.slice(-4)}`
     userStore.loginByPhone(virtualPhone)
-
-    uni.showToast({
-      title: '登录成功！',
-      icon: 'success',
-    })
   } else {
     console.warn('用户拒绝手机号授权', e.detail?.errMsg)
     uni.showToast({
@@ -116,18 +106,22 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
       />
       <view class="flex-1 min-w-0">
         <view class="text-xl font-extrabold text-[#1a1a1a] truncate">
-          {{ userInfo.userId !== -1 ? (userInfo.nickname || '欣叭探索者') : '未登录' }}
+          {{ tokenStore.hasLogin ? (userInfo.nickname || '欣叭探索者') : '未登录' }}
         </view>
         <view class="mt-1 text-xs text-[#8c9199] truncate flex items-center">
-          {{ userInfo.userId !== -1 ? ('已创作 ' + myWorks.length + ' 次 · 点击编辑资料') : '一键授权微信登录，体验完整功能' }}
+          {{ tokenStore.hasLogin ? ('已创作 ' + myWorks.length + ' 次 · 点击编辑资料') : '一键授权微信登录，体验完整功能' }}
         </view>
       </view>
       <span class="text-xs text-[#b2b8c2] font-semibold">›</span>
     </view>
 
 
-    <!-- 积分钱包卡 (高对比扁平纯色背景, 无渐变) -->
-    <view class="mt-3 flex items-center justify-between rounded-2xl bg-[#22D386] p-5 text-white shadow-sm">
+    <!-- 积分钱包卡 (使用聊天 icon 同款渐变背景) -->
+    <view
+      class="mt-3 flex items-center justify-between rounded-2xl p-5 text-white shadow-sm"
+      :style="{ background: getChatGradient('智能创作助手') }"
+      @click="requireLogin(() => goPage('/pages/me/points'))"
+    >
       <view>
         <view class="text-xs opacity-90">我的积分</view>
         <view class="mt-2.5 text-3xl font-extrabold flex items-baseline">
@@ -137,7 +131,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
       </view>
       <button
         class="h-9 rounded-2xl bg-white px-4 text-sm font-bold text-[#22D386] border-none active:bg-gray-100 flex items-center justify-center m-0"
-        @click="walletStore.openRecharge()"
+        @click.stop="requireLogin(() => walletStore.openRecharge())"
       >
         充值
       </button>
@@ -147,21 +141,21 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
     <view class="mt-3 flex items-center rounded-2xl bg-white py-3.5 shadow-sm">
       <view
         class="flex flex-1 flex-col items-center justify-center border-r border-r-solid border-r-[#f0f2f5] cursor-pointer"
-        @click="goPage('/pages/me/works?type=myworks')"
+        @click="requireLogin(() => goPage('/pages/me/works?type=myworks'))"
       >
         <span class="text-xl font-extrabold text-[#1a1a1a]">{{ myWorks.length }}</span>
         <span class="mt-0.5 text-xs text-[#8c9199]">作品</span>
       </view>
       <view
         class="flex flex-1 flex-col items-center justify-center border-r border-r-solid border-r-[#f0f2f5] cursor-pointer"
-        @click="goPage('/pages/me/works?type=collected')"
+        @click="requireLogin(() => goPage('/pages/me/works?type=collected'))"
       >
         <span class="text-xl font-extrabold text-[#1a1a1a]">{{ collected.length }}</span>
         <span class="mt-0.5 text-xs text-[#8c9199]">收藏</span>
       </view>
       <view
         class="flex flex-1 flex-col items-center justify-center cursor-pointer"
-        @click="goPage('/pages/me/works?type=downloads')"
+        @click="requireLogin(() => goPage('/pages/me/works?type=downloads'))"
       >
         <span class="text-xl font-extrabold text-[#1a1a1a]">{{ downloads.length }}</span>
         <span class="mt-0.5 text-xs text-[#8c9199]">已下载</span>
@@ -172,7 +166,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
     <view class="mt-4 flex flex-col rounded-2xl bg-white p-0 overflow-hidden shadow-sm">
       <view
         class="flex items-center gap-3 border-b border-b-solid border-b-[#f0f2f5] py-4.5 px-4 font-semibold text-[15px] active:bg-gray-50"
-        @click="goPage('/pages/me/points')"
+        @click="requireLogin(() => goPage('/pages/me/points'))"
       >
         <view class="i-carbon-wallet text-lg text-[#22D386]" />
         <span class="text-[#1a1a1a]">我的积分</span>
@@ -183,7 +177,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
 
       <view
         class="flex items-center gap-3 border-b border-b-solid border-b-[#f0f2f5] py-4.5 px-4 font-semibold text-[15px] active:bg-gray-50"
-        @click="goPage('/pages/me/records')"
+        @click="requireLogin(() => goPage('/pages/me/records'))"
       >
         <view class="i-carbon-list-boxes text-lg text-[#22D386]" />
         <span class="text-[#1a1a1a]">充值记录</span>
@@ -192,7 +186,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
 
       <view
         class="flex items-center gap-3 border-b border-b-solid border-b-[#f0f2f5] py-4.5 px-4 font-semibold text-[15px] active:bg-gray-50"
-        @click="goPage('/pages/me/works?type=fav')"
+        @click="requireLogin(() => goPage('/pages/me/works?type=fav'))"
       >
         <view class="i-carbon-star text-lg text-[#22D386]" />
         <span class="text-[#1a1a1a]">灵感收藏</span>
@@ -201,7 +195,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
 
       <view
         class="flex items-center gap-3 py-4.5 px-4 font-semibold text-[15px] active:bg-gray-50"
-        @click="goPage('/pages/me/settings')"
+        @click="requireLogin(() => goPage('/pages/me/settings'))"
       >
         <view class="i-carbon-settings text-lg text-[#22D386]" />
         <span class="text-[#1a1a1a]">设置</span>
