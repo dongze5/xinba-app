@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+// 预声明首页快捷入口四宫格动态图标（icon 由后台返回，须以字面量形式出现以便 UnoCSS 静态扫描生成 CSS，勿删）
+// i-carbon-chat i-carbon-idea i-carbon-globe i-carbon-compass
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { useChatStore } from '@/store/chat'
@@ -54,8 +56,9 @@ const tickTypewriter = () => {
   typingTimer = setTimeout(tickTypewriter, speed)
 }
 
-onMounted(async () => {
-  tickTypewriter()
+// 首页数据集中刷新：快捷入口 + 会话列表 + 热门作品 + 轮播
+// （常驻子组件 onShow 不触发，统一由父页面 index.vue 在切 tab / 冷启动时调用）
+const refreshHome = async () => {
   try {
     await Promise.all([
       chatStore.loadQuickEntries(),
@@ -67,6 +70,11 @@ onMounted(async () => {
   catch (err) {
     console.error('首页加载数据失败:', err)
   }
+}
+
+onMounted(async () => {
+  tickTypewriter()
+  await refreshHome()
 })
 
 onUnmounted(() => {
@@ -132,8 +140,9 @@ const onCtaTap = () => {
   switchTabIdx(2)
 }
 
-// 暴露给首页下拉刷新（父组件 index.vue 的 onHomeRefresh 调用）
+// 暴露给父组件 index.vue：切 tab / 冷启动 / 下拉刷新时统一调用
 defineExpose({
+  refreshHome,
   refreshHotWorks: loadHotWorks,
   refreshHotBanners: loadHotBanners,
 })
@@ -242,6 +251,11 @@ const recentChats = computed(() => {
   return Object.values(conversations.value)
     .map((conv) => {
       const lastMsg = conv.msgs && conv.msgs.length > 0 ? conv.msgs[conv.msgs.length - 1] : null
+      // 取最后一条用户消息（m=true）作为卡片预览，符合「我最后一句话」语义；
+      // 点击进详情拉回完整历史后 AI 回复会进 msgs，reverse().find 仍能稳定命中用户句，不被覆盖
+      const lastUserMsg = conv.msgs && conv.msgs.length > 0
+        ? [...conv.msgs].reverse().find(msg => msg.m === true)
+        : null
       // 已有后端会话（非临时 ID）或本地临时会话已有发言，均视为有效互动
       const hasInteractive = !conv.sessionId.startsWith('local_') || (conv.msgs && conv.msgs.some(msg => msg.m === true))
       const color = getChatColor(conv.name)
@@ -252,7 +266,7 @@ const recentChats = computed(() => {
         name: conv.name,
         color,
         gradient,
-        intro: lastMsg ? lastMsg.t : (conv.intro || ''),
+        intro: lastUserMsg ? lastUserMsg.t : (lastMsg ? lastMsg.t : (conv.intro || '')),
         time: formatTime(conv.time) || '刚刚',
         hasInteractive,
       }

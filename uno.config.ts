@@ -79,6 +79,11 @@ export default defineConfig({
     'i-carbon-user',
     'i-carbon-ibm-watson-language-translator',
     'i-carbon-menu',
+    // 首页快捷入口四宫格（icon 由后台配置返回，动态 class 必须在此显式声明，新增入口时同步补充）
+    'i-carbon-chat',
+    'i-carbon-idea',
+    'i-carbon-globe',
+    'i-carbon-compass',
   ],
   rules: [
     [

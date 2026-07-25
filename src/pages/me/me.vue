@@ -18,7 +18,7 @@ definePage({
 const walletStore = useWalletStore()
 const worksStore = useWorksStore()
 const { points } = storeToRefs(walletStore)
-const { myWorks, collected, downloads } = storeToRefs(worksStore)
+const { myWorks, collected, downloads, collectList } = storeToRefs(worksStore)
 
 
 
@@ -28,14 +28,15 @@ const fmt = (num: number) => num.toLocaleString('en-US')
 import { useUserStore } from '@/store/user'
 import { useTokenStore } from '@/store/token'
 import { useRequireLogin } from '@/composables/useRequireLogin'
-import { onShow } from '@dcloudio/uni-app'
 
 const userStore = useUserStore()
 const { userInfo } = storeToRefs(userStore)
 const tokenStore = useTokenStore()
 
-// 每次显示“我的”页面，主动调用接口刷新个人资料，若 Token 失效/用户被删则由网络拦截器（401）清理缓存强制下线
-onShow(async () => {
+// 我的页面数据刷新：拉取个人信息、积分、收藏。
+// 注意：本页是首页容器内常驻子组件，uni-app 的页面级 onShow 不会触发，
+// 故统一由父页面 index.vue 在「切到本 Tab / 下拉刷新」时调用 refreshMe()。
+const refreshMe = async () => {
   if (tokenStore.hasLogin) {
     try {
       await userStore.fetchUserInfo()
@@ -44,14 +45,18 @@ onShow(async () => {
     }
     // 同步后端积分余额
     walletStore.refreshBalance()
+    // 拉取后端真实收藏列表，让三栏统计显示真实数字
+    worksStore.loadCollect()
   } else {
     // 未登录/已注销：本地持久化的积分与作品统计不应再展示旧账号数据
     walletStore.points = 0
     worksStore.myWorks = []
     worksStore.collected = []
     worksStore.downloads = []
+    worksStore.collectList = []
   }
-})
+}
+defineExpose({ refreshMe })
 
 // 页面跳转
 const goPage = (url: string) => {
@@ -150,7 +155,7 @@ const onGetPhoneNumber = (e: { detail: { code?: string, errMsg?: string } }) => 
         class="flex flex-1 flex-col items-center justify-center border-r border-r-solid border-r-[#f0f2f5] cursor-pointer"
         @click="requireLogin(() => goPage('/pages/me/works?type=collected'))"
       >
-        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ collected.length }}</span>
+        <span class="text-xl font-extrabold text-[#1a1a1a]">{{ collectList.length }}</span>
         <span class="mt-0.5 text-xs text-[#8c9199]">收藏</span>
       </view>
       <view

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad } from '@dcloudio/uni-app'
 import { useChatStore } from '@/store/chat'
 import { getChatColor, getChatGradient } from '@/constants/chat'
 import { storeToRefs } from 'pinia'
@@ -20,13 +20,15 @@ const chatStore = useChatStore()
 const { conversations } = storeToRefs(chatStore)
 const { requireLogin } = useRequireLogin()
 
-// 进入列表页立即从后端拉取会话列表（首次 onLoad + 每次 onShow 切回都拉，确保实时刷新接口）
+// 进入列表页立即从后端拉取会话列表
+// （常驻子组件 onShow 不触发，统一由父页面 index.vue 在切 tab / 冷启动时通过 refreshChat 调用）
+function refreshChat() {
+  chatStore.loadConversations()
+}
 onLoad(() => {
-  chatStore.loadConversations()
+  refreshChat()
 })
-onShow(() => {
-  chatStore.loadConversations()
-})
+defineExpose({ refreshChat })
 
 /** 精准解析并格式化后端接口返回的真实时间戳/时间字符串，完美兼容 13 位数字毫秒 */
 const formatTime = (t?: any): string => {

@@ -54,7 +54,9 @@ const chatStore = useChatStore()
 const homeTriggered = ref(false)
 const chatTriggered = ref(false)
 const homeContentRef = ref()
+const chatPageRef = ref()
 const genPageRef = ref()
+const mePageRef = ref()
 
 const onHomeRefresh = async () => {
   homeTriggered.value = true
@@ -87,22 +89,12 @@ const onChatRefresh = async () => {
   }
 }
 
-import { useWalletStore } from '@/store/wallet'
-import { useTokenStore } from '@/store/token'
-
-const walletStore = useWalletStore()
 const meTriggered = ref(false)
 
 const onMeRefresh = async () => {
   meTriggered.value = true
-  const tokenStore = useTokenStore()
   try {
-    if (tokenStore.hasLogin) {
-      await Promise.all([
-        userStore.fetchUserInfo(),
-        walletStore.refreshBalance(),
-      ])
-    }
+    await mePageRef.value?.refreshMe()
   }
   catch (err) {
     console.error('我的页面刷新失败:', err)
@@ -112,13 +104,19 @@ const onMeRefresh = async () => {
   }
 }
 
-// 回到首页 / 切到生图 Tab 时，主动把「以此生成」带入的 pendingPrompt 转发给生图页
-// （GenPage 作为首页内部组件，其 onShow 不会自动触发，必须由父页面手动调用）
+// 4 个 Tab 都是首页容器内的常驻子组件（translateX 切换，onShow 永不触发），
+// 切 Tab / 冷启动 / reLaunch 回来时必须由父页面手动调用各页的刷新函数，保证接口数据实时
 onShow(() => {
+  if (curIdx.value === 0) homeContentRef.value?.refreshHome?.()
+  if (curIdx.value === 1) chatPageRef.value?.refreshChat?.()
   if (curIdx.value === 2) genPageRef.value?.applyPending()
+  if (curIdx.value === 3) mePageRef.value?.refreshMe()
 })
 watch(curIdx, (v) => {
+  if (v === 0) homeContentRef.value?.refreshHome?.()
+  if (v === 1) chatPageRef.value?.refreshChat?.()
   if (v === 2) genPageRef.value?.applyPending()
+  if (v === 3) mePageRef.value?.refreshMe()
 })
 </script>
 
@@ -153,7 +151,7 @@ watch(curIdx, (v) => {
           :refresher-triggered="chatTriggered"
           @refresherrefresh="onChatRefresh"
         >
-          <ChatList />
+          <ChatList ref="chatPageRef" />
           <view class="h-28 w-full flex-shrink-0" />
         </scroll-view>
 
@@ -174,7 +172,7 @@ watch(curIdx, (v) => {
           :refresher-triggered="meTriggered"
           @refresherrefresh="onMeRefresh"
         >
-          <MePage />
+          <MePage ref="mePageRef" />
           <view class="h-28 w-full flex-shrink-0" />
         </scroll-view>
       </view>

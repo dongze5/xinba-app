@@ -39,11 +39,14 @@ export function http<T>(options: CustomRequestOptions) {
             }
             // 单token模式：清理用户信息和本地缓存
             await tokenStore.logout()
-            // 小程序无独立登录页，仅提示用户，页面状态由响应式数据自动刷新为未登录
+            // 小程序无独立登录页，提示用户后重新初始化小程序到首页（关闭所有页面，回到初始态）
             uni.showToast({
               title: '登录已失效',
               icon: 'none',
             })
+            setTimeout(() => {
+              uni.reLaunch({ url: '/pages/index/index' })
+            }, 1500)
             return reject(res)
           }
 

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { getWorkCollectList, type IWorkCollectItem } from '@/api/workCollect'
 
 export interface WorkItem {
   id: string
@@ -17,6 +18,18 @@ export const useWorksStore = defineStore(
     const myWorks = ref<string[]>([])
     const collected = ref<string[]>([])
     const downloads = ref<string[]>([])
+
+    // 后端真实收藏列表（hot 类，含标题/封面），不缓存，由接口动态拉取
+    const collectList = ref<IWorkCollectItem[]>([])
+    const loadCollect = async () => {
+      try {
+        collectList.value = (await getWorkCollectList()) || []
+      }
+      catch (err) {
+        console.error('加载收藏失败:', err)
+        collectList.value = []
+      }
+    }
 
     // 作品数据库（用于大图展示和以此生成）
     const workMap = ref<Record<string, WorkItem>>({
@@ -70,6 +83,8 @@ export const useWorksStore = defineStore(
       collected,
       downloads,
       workMap,
+      collectList,
+      loadCollect,
       toggleCollect,
       downloadWork,
       deleteWork,

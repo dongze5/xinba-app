@@ -350,43 +350,43 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
     <!-- 底部输入栏 -->
     <view class="flex-shrink-0 bg-[#EDEDED] border-t border-t-solid border-t-[#E5E5E5] px-3.5 pt-2.5" :style="{ paddingBottom: keyboardHeight > 0 ? keyboardHeight + 'px' : '32px' }">
       <!-- 模型选择按钮 + 停止按钮 -->
-      <view class="flex items-center justify-between mb-2">
-        <view
-          class="flex items-center gap-1 text-xs text-[#8c9199] bg-white rounded-full px-3 py-1.5 shadow-sm active:bg-gray-100"
-          @click="showModelPicker = !showModelPicker"
-        >
-          <view class="i-carbon-machine-learning-model text-sm text-[#22D386]" />
-          <text>{{ currentModelLabel }}</text>
-          <view class="i-carbon-chevron-down text-xs" />
-        </view>
+<!--      <view class="flex items-center justify-between mb-2">-->
+<!--        <view-->
+<!--          class="flex items-center gap-1 text-xs text-[#8c9199] bg-white rounded-full px-3 py-1.5 shadow-sm active:bg-gray-100"-->
+<!--          @click="showModelPicker = !showModelPicker"-->
+<!--        >-->
+<!--          <view class="i-carbon-machine-learning-model text-sm text-[#22D386]" />-->
+<!--          <text>{{ currentModelLabel }}</text>-->
+<!--          <view class="i-carbon-chevron-down text-xs" />-->
+<!--        </view>-->
 
-        <view
-          v-if="isStreaming"
-          class="flex items-center gap-1 text-xs text-white bg-[#FF6B6B] rounded-full px-3 py-1.5 shadow-sm active:opacity-80"
-          @click="handleStop"
-        >
-          <view class="i-carbon-stop-filled text-sm" />
-          <text>停止生成</text>
-        </view>
-      </view>
+<!--        <view-->
+<!--          v-if="isStreaming"-->
+<!--          class="flex items-center gap-1 text-xs text-white bg-[#FF6B6B] rounded-full px-3 py-1.5 shadow-sm active:opacity-80"-->
+<!--          @click="handleStop"-->
+<!--        >-->
+<!--          <view class="i-carbon-stop-filled text-sm" />-->
+<!--          <text>停止生成</text>-->
+<!--        </view>-->
+<!--      </view>-->
 
-      <!-- 模型选择弹出层 -->
-      <view v-if="showModelPicker" class="mb-2 bg-white rounded-2xl p-3 shadow-sm">
-        <view class="text-xs text-[#8c9199] mb-2 font-bold">选择模型</view>
-        <view class="flex flex-wrap gap-2">
-          <view
-            v-for="model in modelList"
-            :key="model.modelName"
-            class="text-xs px-3 py-1.5 rounded-full border border-solid transition-colors"
-            :class="model.modelName === currentModel
-              ? 'bg-[#22D386] border-[#22D386] text-white font-bold'
-              : 'border-[#E5E5E5] text-[#666]'"
-            @click="requireLogin(() => selectModel(model.modelName))"
-          >
-            {{ model.modelDescribe || model.modelName }}
-          </view>
-        </view>
-      </view>
+<!--      &lt;!&ndash; 模型选择弹出层 &ndash;&gt;-->
+<!--      <view v-if="showModelPicker" class="mb-2 bg-white rounded-2xl p-3 shadow-sm">-->
+<!--        <view class="text-xs text-[#8c9199] mb-2 font-bold">选择模型</view>-->
+<!--        <view class="flex flex-wrap gap-2">-->
+<!--          <view-->
+<!--            v-for="model in modelList"-->
+<!--            :key="model.modelName"-->
+<!--            class="text-xs px-3 py-1.5 rounded-full border border-solid transition-colors"-->
+<!--            :class="model.modelName === currentModel-->
+<!--              ? 'bg-[#22D386] border-[#22D386] text-white font-bold'-->
+<!--              : 'border-[#E5E5E5] text-[#666]'"-->
+<!--            @click="requireLogin(() => selectModel(model.modelName))"-->
+<!--          >-->
+<!--            {{ model.modelDescribe || model.modelName }}-->
+<!--          </view>-->
+<!--        </view>-->
+<!--      </view>-->
 
       <!-- 输入框 -->
       <view class="flex items-center gap-2.5 bg-white rounded-3xl px-3.5 py-1.5 shadow-sm">

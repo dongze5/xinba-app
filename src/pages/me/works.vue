@@ -3,7 +3,6 @@ import { ref, computed } from 'vue'
 import { useWorksStore } from '@/store/works'
 import { storeToRefs } from 'pinia'
 import { getHotWorkList, type IHotWorkItem } from '@/api/hotWork'
-import { getWorkCollectList, type IWorkCollectItem } from '@/api/workCollect'
 
 defineOptions({
   name: 'WorksPage',
@@ -16,7 +15,7 @@ definePage({
 })
 
 const worksStore = useWorksStore()
-const { workMap, myWorks, collected, downloads } = storeToRefs(worksStore)
+const { workMap, myWorks, collected, downloads, collectList } = storeToRefs(worksStore)
 
 // 热门作品（查看更多页）：调全量接口，展示所有启用项（首页仅截取前 5 条）
 const hotList = ref<IHotWorkItem[]>([])
@@ -30,17 +29,7 @@ const loadHot = async () => {
   }
 }
 
-// 收藏列表（灵感收藏页）：拉真实收藏接口（hot 类含标题/封面），合并本地生成图兜底
-const collectList = ref<IWorkCollectItem[]>([])
-const loadCollect = async () => {
-  try {
-    collectList.value = (await getWorkCollectList()) || []
-  }
-  catch (err) {
-    console.error('加载收藏失败:', err)
-    collectList.value = []
-  }
-}
+// 收藏列表（灵感收藏页）：使用 store 内的 collectList（由 worksStore.loadCollect 拉取）
 
 const pageType = ref('myworks')
 
@@ -60,15 +49,15 @@ onLoad((options: Record<string, string | undefined>) => {
   if (pageType.value === 'hot') {
     loadHot()
   }
-  else if (pageType.value === 'collected' || pageType.value === 'fav') {
-    loadCollect()
-  }
+    else if (pageType.value === 'collected' || pageType.value === 'fav') {
+      worksStore.loadCollect()
+    }
 })
 
 // 返回页面时刷新（收藏/热门作品数据可能已变化）
 onShow(() => {
   if (pageType.value === 'hot') loadHot()
-  else if (pageType.value === 'collected' || pageType.value === 'fav') loadCollect()
+  else if (pageType.value === 'collected' || pageType.value === 'fav') worksStore.loadCollect()
 })
 
 // 根据类型过滤出要显示的 ID 列表（非 hot 类型仍走原有作品数据）

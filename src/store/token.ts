@@ -116,6 +116,24 @@ export const useTokenStore = defineStore(
       setTokenInfo(tokenInfo)
       const userStore = useUserStore()
       await userStore.fetchUserInfo()
+      // 重新登录后，重新调用相关业务数据接口，保证「我的」积分、聊天会话等显示最新
+      try {
+        const { useWalletStore } = await import('@/store/wallet')
+        const { useChatStore } = await import('@/store/chat')
+        const { useWorksStore } = await import('@/store/works')
+        const walletStore = useWalletStore()
+        const chatStore = useChatStore()
+        const worksStore = useWorksStore()
+        await Promise.allSettled([
+          walletStore.refreshBalance(),
+          chatStore.loadConversations(),
+          chatStore.loadQuickEntries(),
+          worksStore.loadCollect(),
+        ])
+      }
+      catch (e) {
+        console.error('登录后刷新业务数据失败:', e)
+      }
     }
 
     /**
@@ -179,6 +197,26 @@ export const useTokenStore = defineStore(
       uni.removeStorageSync('token')
       const userStore = useUserStore()
       userStore.clearUserInfo()
+
+      // 清空所有与用户相关的本地缓存显示数据（钱包、作品、聊天会话），避免登出/失效后仍展示旧数据
+      try {
+        const { useWalletStore } = await import('@/store/wallet')
+        const { useWorksStore } = await import('@/store/works')
+        const { useChatStore } = await import('@/store/chat')
+        const walletStore = useWalletStore()
+        const worksStore = useWorksStore()
+        const chatStore = useChatStore()
+        walletStore.points = 0
+        walletStore.ledger = []
+        worksStore.myWorks = []
+        worksStore.collected = []
+        worksStore.downloads = []
+        worksStore.collectList = []
+        chatStore.conversations = []
+      }
+      catch (e) {
+        console.error('清理业务缓存失败:', e)
+      }
 
       try {
         await _logout()
