@@ -84,6 +84,8 @@ export default defineConfig({
     'i-carbon-idea',
     'i-carbon-globe',
     'i-carbon-compass',
+    // 第 5 个 tab「声音」图标（iconType: unocss，由 TabbarItem 动态绑定 :class，必须在此显式声明）
+    'i-my-icons-voice',
   ],
   rules: [
     [

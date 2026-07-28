@@ -48,6 +48,12 @@ export const nativeTabbarList: NativeTabBarItem[] = [
     pagePath: 'pages/me/me',
     text: '我的',
   },
+  {
+    iconPath: 'static/tabbar/voice.png',
+    selectedIconPath: 'static/tabbar/voiceHL.png',
+    pagePath: 'pages/voice/index',
+    text: '声音',
+  },
 ]
 
 // TODO: 3/3. 使用 CUSTOM_TABBAR 时，更新下面的 tabbar 配置
@@ -79,6 +85,12 @@ export const customTabbarList: CustomTabBarItem[] = [
     iconType: 'image',
     icon: '/static/tabbar/user.png',
     iconActive: '/static/tabbar/userHL.png',
+  },
+  {
+    pagePath: 'pages/voice/index',
+    text: '声音',
+    iconType: 'unocss',
+    icon: 'i-my-icons-voice',
   },
 ]
 

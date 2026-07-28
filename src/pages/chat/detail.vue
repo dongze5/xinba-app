@@ -245,6 +245,24 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
     thinking,
   }
 }
+
+/**
+ * 小程序原生 <text> 组件对连续无空格字符（代码/URL）不会触发词内换行，
+ * 会撑爆气泡宽度被屏幕裁切。此函数对超过 30 字符的连续无空格片段插入
+ * 零宽空格 \u200B（不可见），让 text 组件在该位置换行。
+ * 注：零宽空格不可见，但复制到剪贴板时会带入，长代码若需干净复制建议改 <view>。
+ */
+const wrapLongText = (text?: string): string => {
+  if (!text) return ''
+  const MAX = 30
+  return text.replace(/\S{30,}/g, (chunk) => {
+    const parts: string[] = []
+    for (let i = 0; i < chunk.length; i += MAX) {
+      parts.push(chunk.slice(i, i + MAX))
+    }
+    return parts.join('\u200B')
+  })
+}
 </script>
 
 <template>
@@ -314,7 +332,7 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
               </view>
 
               <!-- 消息正文（长按可选中复制：微信原生 user-select + H5 覆盖全局 user-select:none） -->
-              <text v-if="getParsedMsg(msg).t" class="whitespace-pre-wrap" user-select style="user-select: auto;">{{ getParsedMsg(msg).t }}</text>
+              <text v-if="getParsedMsg(msg).t" class="whitespace-pre-wrap" user-select style="user-select: auto;">{{ wrapLongText(getParsedMsg(msg).t) }}</text>
 
               <!-- 流式加载动画（仅在未吐出任何思考过程与正文内容时展示） -->
               <view v-if="msg.streaming && !getParsedMsg(msg).t && !getParsedMsg(msg).thinking" class="flex items-center gap-1.5 py-1">
@@ -323,9 +341,6 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
                 <view class="h-1.5 w-1.5 rounded-full bg-[#22D386] animate-bounce" style="animation-delay: 300ms" />
 <!--                <text class="text-xs text-[#8c9199] ml-1">正在思考中...</text>-->
               </view>
-
-              <!-- 流式输出中的光标 -->
-              <text v-if="msg.streaming && getParsedMsg(msg).t" class="inline-block w-0.5 h-4 bg-[#22D386] ml-0.5 animate-pulse align-middle" />
             </view>
           </view>
 
@@ -393,6 +408,7 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
         <input
           v-model="inputValue"
           placeholder="输入你想说的…"
+          maxlength="2000"
           confirm-type="send"
           :adjust-position="false"
           class="flex-1 h-9 text-[15px] outline-none text-[#1a1a1a]"

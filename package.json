@@ -179,7 +179,20 @@
   "pnpm": {
     "overrides": {
       "unconfig": "7.3.2"
-    }
+    },
+    "onlyBuiltDependencies": [
+      "ant-design-vue",
+      "core-js",
+      "cpu-features",
+      "ejs",
+      "es5-ext",
+      "fsevents",
+      "node-sass",
+      "ssh2",
+      "uglifyjs-webpack-plugin",
+      "vue-ls",
+      "yorkie"
+    ]
   },
   "overrides": {
     "unconfig": "7.3.2"

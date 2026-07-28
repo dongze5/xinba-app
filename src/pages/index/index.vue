@@ -6,6 +6,7 @@ import HomeContent from './components/HomeContent.vue'
 import ChatList from '../chat/index.vue'
 import GenPage from '../gen/index.vue'
 import MePage from '../me/me.vue'
+import VoicePage from '@/components/voice/VoiceSynth.vue'
 import Tabbar from '@/tabbar/index.vue'
 import RechargePopup from '@/components/RechargePopup.vue'
 
@@ -35,7 +36,7 @@ onLoad((options: Record<string, string | undefined>) => {
   // 2. 路由携带的 Tab 指针解析
   if (options && options.tab !== undefined) {
     const tabIdx = parseInt(options.tab, 10)
-    if (!isNaN(tabIdx) && tabIdx >= 0 && tabIdx < 4) {
+    if (!isNaN(tabIdx) && tabIdx >= 0 && tabIdx < 5) {
       tabbarStore.setCurIdx(tabIdx)
     }
   }
@@ -57,6 +58,7 @@ const homeContentRef = ref()
 const chatPageRef = ref()
 const genPageRef = ref()
 const mePageRef = ref()
+const voicePageRef = ref()
 
 const onHomeRefresh = async () => {
   homeTriggered.value = true
@@ -104,19 +106,21 @@ const onMeRefresh = async () => {
   }
 }
 
-// 4 个 Tab 都是首页容器内的常驻子组件（translateX 切换，onShow 永不触发），
+// 5 个 Tab 都是首页容器内的常驻子组件（translateX 切换，onShow 永不触发），
 // 切 Tab / 冷启动 / reLaunch 回来时必须由父页面手动调用各页的刷新函数，保证接口数据实时
 onShow(() => {
   if (curIdx.value === 0) homeContentRef.value?.refreshHome?.()
   if (curIdx.value === 1) chatPageRef.value?.refreshChat?.()
   if (curIdx.value === 2) genPageRef.value?.applyPending()
   if (curIdx.value === 3) mePageRef.value?.refreshMe()
+  if (curIdx.value === 4) voicePageRef.value?.refreshVoice?.()
 })
 watch(curIdx, (v) => {
   if (v === 0) homeContentRef.value?.refreshHome?.()
   if (v === 1) chatPageRef.value?.refreshChat?.()
   if (v === 2) genPageRef.value?.applyPending()
   if (v === 3) mePageRef.value?.refreshMe()
+  if (v === 4) voicePageRef.value?.refreshVoice?.()
 })
 </script>
 
@@ -124,15 +128,15 @@ watch(curIdx, (v) => {
   <view
     class="h-screen w-full flex flex-col overflow-hidden bg-[#f5f7f9] relative"
   >
-    <!-- 4 个 Tab 始终渲染（无 display:none，滚动/输入/下拉刷新状态完整保留）。
+    <!-- 5 个 Tab 始终渲染（无 display:none，滚动/输入/下拉刷新状态完整保留）。
          采用横向 flex 行 + 整体平移容器：切换时当前页向左退、目标页从右跟随进，标准横滑动效 -->
     <view class="relative flex-1 min-h-0 w-full overflow-hidden">
       <view
         class="flex h-full transition-transform duration-300"
-        :style="{ width: '400%', transform: 'translateX(-' + (curIdx * 25) + '%)' }"
+        :style="{ width: '500%', transform: 'translateX(-' + (curIdx * 20) + '%)' }"
       >
         <scroll-view
-          class="h-full w-1/4 flex-shrink-0"
+          class="h-full w-1/5 flex-shrink-0"
           scroll-y
           :show-scrollbar="false"
           refresher-enabled
@@ -144,7 +148,7 @@ watch(curIdx, (v) => {
         </scroll-view>
 
         <scroll-view
-          class="h-full w-1/4 flex-shrink-0"
+          class="h-full w-1/5 flex-shrink-0"
           scroll-y
           :show-scrollbar="false"
           refresher-enabled
@@ -156,7 +160,7 @@ watch(curIdx, (v) => {
         </scroll-view>
 
         <scroll-view
-          class="h-full w-1/4 flex-shrink-0"
+          class="h-full w-1/5 flex-shrink-0"
           scroll-y
           :show-scrollbar="false"
         >
@@ -165,7 +169,7 @@ watch(curIdx, (v) => {
         </scroll-view>
 
         <scroll-view
-          class="h-full w-1/4 flex-shrink-0"
+          class="h-full w-1/5 flex-shrink-0"
           scroll-y
           :show-scrollbar="false"
           refresher-enabled
@@ -173,6 +177,16 @@ watch(curIdx, (v) => {
           @refresherrefresh="onMeRefresh"
         >
           <MePage ref="mePageRef" />
+          <view class="h-28 w-full flex-shrink-0" />
+        </scroll-view>
+
+        <!-- 第 5 个 Tab：声音（合成主页），常驻子组件，onShow 不触发，由父页面手动转发 refreshVoice -->
+        <scroll-view
+          class="h-full w-1/5 flex-shrink-0"
+          scroll-y
+          :show-scrollbar="false"
+        >
+          <VoicePage ref="voicePageRef" />
           <view class="h-28 w-full flex-shrink-0" />
         </scroll-view>
       </view>

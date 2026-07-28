@@ -126,7 +126,7 @@ function getColorByIndex(index: number) {
   position: absolute;
   left: 6px; /* 对应父级 padding-left */
   top: 4px; /* 对应父级 padding-top */
-  width: calc((100% - 12px) / 4); /* 精等分 4 列 */
+  width: calc((100% - 12px) / 5); /* 精等分 5 列（含声音 tab） */
   height: calc(100% - 8px); /* 高度扣除 padding */
   background: #22D386;
   border-radius: 24px;
