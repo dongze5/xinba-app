@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { computed, watch } from 'vue'
+import { computed, watch, provide, nextTick, ref } from 'vue'
 import { tabbarStore } from '@/tabbar/store'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import HomeContent from './components/HomeContent.vue'
 import ChatList from '../chat/index.vue'
 import GenPage from '../gen/index.vue'
@@ -40,9 +40,62 @@ onLoad((options: Record<string, string | undefined>) => {
       tabbarStore.setCurIdx(tabIdx)
     }
   }
+
+  // 3. 拦截处理“好友分享的语音播放”
+  if (options && options.shareAudioUrl) {
+    const shareAudioUrl = decodeURIComponent(options.shareAudioUrl)
+    const shareText = options.shareText ? decodeURIComponent(options.shareText) : '合成语音'
+    
+    // 稍作延迟，等待页面渲染完备后唤起收听弹窗
+    setTimeout(() => {
+      uni.showModal({
+        title: '收听好友语音分享',
+        content: `好友给你分享了一段AI合成的声音：\n"${shareText.slice(0, 30)}${shareText.length > 30 ? '...' : ''}"`,
+        confirmText: '立即收听',
+        cancelText: '取消',
+        success: (modalRes) => {
+          if (modalRes.confirm) {
+            console.log('【分享播放】用户点击立即收听，音频链接:', shareAudioUrl)
+            const audioCtx = uni.createInnerAudioContext()
+            audioCtx.src = shareAudioUrl
+            uni.showLoading({ title: '语音加载中...' })
+            audioCtx.onCanplay(() => {
+              uni.hideLoading()
+              audioCtx.play()
+            })
+            audioCtx.onError((playErr) => {
+              uni.hideLoading()
+              console.error('【分享播放】播放错误:', playErr)
+              uni.showToast({ title: '音频播放失败，请重试', icon: 'none' })
+            })
+            audioCtx.onEnded(() => {
+              audioCtx.destroy()
+            })
+          }
+        }
+      })
+    }, 800)
+  }
 })
 
-import { ref } from 'vue'
+// 监听微信小程序右上角及列表内按钮触发的转发动作
+onShareAppMessage((res) => {
+  if (res.from === 'button') {
+    // 获取列表项按钮上配置的数据集
+    const dataset = res.target?.dataset || {}
+    const shareUrl = dataset.url || ''
+    const shareText = dataset.text || ''
+    const voiceName = dataset.voicename || ''
+    return {
+      title: shareText ? `【AI语音收听】"${shareText.slice(0, 20)}..."` : '好友给你分享了一段超拟真的AI语音，点击立即收听！',
+      path: `/pages/voice/share?shareAudioUrl=${encodeURIComponent(shareUrl)}&shareText=${encodeURIComponent(shareText)}&voiceName=${encodeURIComponent(voiceName)}`,
+    }
+  }
+  return {
+    title: '欣叭AI语音合成助手',
+    path: '/pages/index/index',
+  }
+})
 
 const curIdx = computed(() => tabbarStore.curIdx)
 
@@ -59,6 +112,17 @@ const chatPageRef = ref()
 const genPageRef = ref()
 const mePageRef = ref()
 const voicePageRef = ref()
+
+// 声音 Tab 滚动控制：scroll-view 是其真实滚动容器，需通过 scroll-top 控制置顶
+const voiceScrollTop = ref(0)
+const voiceCurrentTop = ref(0)
+const onVoiceScroll = (e: any) => { voiceCurrentTop.value = e.detail.scrollTop }
+const scrollVoiceToTop = () => {
+  // 先切到非 0 以触发 scroll-view 重新应用 scroll-top，再回到 0 真正置顶（规避相同值不触发滚动）
+  voiceScrollTop.value = voiceCurrentTop.value > 0 ? voiceCurrentTop.value + 1 : 1
+  nextTick(() => { voiceScrollTop.value = 0 })
+}
+provide('scrollVoiceToTop', scrollVoiceToTop)
 
 const onHomeRefresh = async () => {
   homeTriggered.value = true
@@ -103,6 +167,20 @@ const onMeRefresh = async () => {
   }
   finally {
     meTriggered.value = false
+  }
+}
+
+const voiceTriggered = ref(false)
+const onVoiceRefresh = async () => {
+  voiceTriggered.value = true
+  try {
+    await voicePageRef.value?.refreshVoice?.()
+  }
+  catch (err) {
+    console.error('声音页刷新失败:', err)
+  }
+  finally {
+    voiceTriggered.value = false
   }
 }
 
@@ -185,6 +263,11 @@ watch(curIdx, (v) => {
           class="h-full w-1/5 flex-shrink-0"
           scroll-y
           :show-scrollbar="false"
+          refresher-enabled
+          :refresher-triggered="voiceTriggered"
+          @refresherrefresh="onVoiceRefresh"
+          :scroll-top="voiceScrollTop"
+          @scroll="onVoiceScroll"
         >
           <VoicePage ref="voicePageRef" />
           <view class="h-28 w-full flex-shrink-0" />

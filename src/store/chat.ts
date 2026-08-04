@@ -376,9 +376,10 @@ export const useChatStore = defineStore(
       activeSSE = sendMessageSSE(sendDTO, {
         onMessage: (event, data) => {
           if (event === 'session') {
-            const realId = String(data || '')
+            // 后端 SseEmitterManager 将整个 SseEventDto 序列化成 JSON 发送，
+            // data 为对象 {event:'session', content:'真实会话ID'}，真实 id 在 content 字段
+            const realId = String(data?.content ?? data ?? '').trim()
             if (realId && sessionId.startsWith('local_') && realId !== sessionId) {
-              console.log(`💡 [SESSION-SYNC] 临时会话 ${sessionId} 同步为真实会话 ID: ${realId}`)
               const oldConv = conversations.value[sessionId]
               if (oldConv) {
                 // 1. 迁移会话数据

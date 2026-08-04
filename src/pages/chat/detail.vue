@@ -103,7 +103,6 @@ watch(
   () => chatStore.activeSessionIdMap[sessionId.value],
   (newId) => {
     if (newId) {
-      console.log(`💡 [SESSION-SYNC] 详情页会话 ID 响应式同步: ${sessionId.value} -> ${newId}`)
       sessionId.value = newId
     }
   },
@@ -336,10 +335,10 @@ const wrapLongText = (text?: string): string => {
 
               <!-- 流式加载动画（仅在未吐出任何思考过程与正文内容时展示） -->
               <view v-if="msg.streaming && !getParsedMsg(msg).t && !getParsedMsg(msg).thinking" class="flex items-center gap-1.5 py-1">
-                <view class="h-1.5 w-1.5 rounded-full bg-[#22D386] animate-bounce" style="animation-delay: 0ms" />
-                <view class="h-1.5 w-1.5 rounded-full bg-[#22D386] animate-bounce" style="animation-delay: 150ms" />
-                <view class="h-1.5 w-1.5 rounded-full bg-[#22D386] animate-bounce" style="animation-delay: 300ms" />
-<!--                <text class="text-xs text-[#8c9199] ml-1">正在思考中...</text>-->
+                <view class="dot-bounce" style="animation-delay: 0ms" />
+                <view class="dot-bounce" style="animation-delay: 150ms" />
+                <view class="dot-bounce" style="animation-delay: 300ms" />
+<!--                <text class="text-xs text-[#22D386] ml-1">AI 正在思考中…</text>-->
               </view>
             </view>
           </view>
@@ -362,8 +361,7 @@ const wrapLongText = (text?: string): string => {
       </view>
     </scroll-view>
 
-    <!-- 底部输入栏 -->
-    <view class="flex-shrink-0 bg-[#EDEDED] border-t border-t-solid border-t-[#E5E5E5] px-3.5 pt-2.5" :style="{ paddingBottom: keyboardHeight > 0 ? keyboardHeight + 'px' : '32px' }">
+    <view class="flex-shrink-0 bg-[#EDEDED] border-t border-t-solid border-t-[#E5E5E5] px-3.5 pt-2.5" :style="{ paddingBottom: keyboardHeight > 0 ? keyboardHeight + 'px' : '32px' }" @touchmove.stop.prevent>
       <!-- 模型选择按钮 + 停止按钮 -->
 <!--      <view class="flex items-center justify-between mb-2">-->
 <!--        <view-->
@@ -436,5 +434,19 @@ const wrapLongText = (text?: string): string => {
   display: none;
   width: 0;
   height: 0;
+}
+
+/* 流式等待三点跳动（不依赖 animate-bounce，手写 keyframes 保证真机生效） */
+.dot-bounce {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22D386;
+  flex-shrink: 0;
+  animation: dotBounce 1.2s infinite ease-in-out;
+}
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
 }
 </style>

@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
 import { useVoiceStore } from '@/store/voice'
+import { getCloneStatus } from '@/api/voice'
+import { getEnvBaseUrl } from '@/utils'
 import { onShow, onUnload } from '@dcloudio/uni-app'
 
 defineOptions({ name: 'VoiceRecordPage' })
@@ -19,8 +21,17 @@ let timer: ReturnType<typeof setInterval> | null = null
 let tempFilePath = ''
 
 recorderManager.onStop((res) => {
+  if (sec.value < 10) {
+    uni.showToast({ title: '录音太短，请重新录制（至少 10 秒）', icon: 'none' })
+    return // 时长不足，不上传、不弹命名层
+  }
+  if (sec.value > 30) {
+    uni.showToast({ title: '录音过长，请重新录制（10–30 秒）', icon: 'none' })
+    return // 时长超限，不上传、不弹命名层
+  }
   tempFilePath = res.tempFilePath
-  startTraining()
+  // 录音完成 → 弹出命名层，确认后再上传训练
+  showName.value = true
 })
 recorderManager.onError(() => {
   uni.showToast({ title: '录音失败，请重试', icon: 'none' })
@@ -51,21 +62,58 @@ function stopRec() {
   recording.value = false
   if (timer) { clearInterval(timer); timer = null }
 }
-// 真实接入：将 tempFilePath 通过 src/api/voice 的 submitClone 上传给后端训练
-function startTraining() {
-  training.value = true
-  setTimeout(() => {
-    training.value = false
-    name.value = ''
-    showName.value = true
-  }, 1500)
+
+/** 上传录音到后端 /voice/clone（uni.uploadFile 已通过全局拦截器自动附带登录态） */
+function uploadClone(nm: string, filePath: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    uni.uploadFile({
+      url: getEnvBaseUrl() + '/voice/clone',
+      filePath,
+      name: 'audio',
+      formData: { name: nm },
+      success: (res) => {
+        try {
+          const parsed = JSON.parse(res.data)
+          if (parsed.code === 200 && parsed.data != null) {
+            resolve(parsed.data as number)
+          } else {
+            reject(new Error(parsed.msg || '上传失败'))
+          }
+        } catch {
+          reject(new Error('解析响应失败'))
+        }
+      },
+      fail: (err) => reject(new Error(err.errMsg || '网络错误')),
+    })
+  })
 }
+
+/** 轮询训练状态，直到成功(2)/失败(3)或超时 */
+async function pollStatus(taskId: number) {
+  for (let i = 0; i < 60; i++) {
+    const st = await getCloneStatus(taskId)
+    const s = String(st.status)
+    if (s === '2') return
+    if (s === '3') throw new Error('复刻训练失败')
+    await new Promise((r) => setTimeout(r, 3000))
+  }
+  throw new Error('复刻训练超时')
+}
+
 function confirmName() {
   const nm = name.value.trim() || '我的声音'
-  voiceStore.addMyVoice(nm, false)
-  showName.value = false
-  uni.showToast({ title: '音色已生成', icon: 'success' })
-  setTimeout(() => uni.navigateBack(), 600)
+  training.value = true
+  uploadClone(nm, tempFilePath)
+    .then((taskId) => pollStatus(taskId))
+    .then(() => {
+      uni.showToast({ title: '音色已生成', icon: 'success' })
+      setTimeout(() => uni.navigateBack(), 600)
+    })
+    .catch((e: any) => {
+      uni.showToast({ title: e?.msg || e?.message || '训练失败，请重试', icon: 'none' })
+      training.value = false
+      showName.value = false
+    })
 }
 function cancelName() {
   showName.value = false
@@ -101,7 +149,7 @@ onUnload(() => {
     <!-- 命名弹层 -->
     <view v-if="showName" class="fixed inset-0 z-50" @click="cancelName">
       <view class="absolute inset-0 bg-black/40" />
-      <view class="absolute left-0 right-0 bottom-0 bg-white rounded-t-2xl p-4 pb-8" @click.stop>
+      <view class="absolute left-0 right-0 bottom-0 bg-white rounded-t-2xl p-4 pb-8 flex flex-col justify-center" @click.stop>
         <view class="w-10 h-1 bg-[#e4e6eb] rounded-full mx-auto mb-4" />
         <view class="text-[15px] font-bold text-[#1a1a1a] text-center mb-4">为这个新声音取个名字</view>
         <input
@@ -110,7 +158,7 @@ onUnload(() => {
           class="w-full border border-[#e4e6eb] rounded-xl px-3 py-3 text-[15px] text-[#1a1a1a] outline-none"
           maxlength="20"
         />
-        <button class="w-full h-12 mt-4 rounded-2xl bg-[#22D386] text-white text-[15px] font-bold" @click="confirmName">完成</button>
+        <button class="w-full h-12 mt-4 rounded-2xl bg-[#22D386] text-white text-[15px] font-bold" @click="confirmName">开始训练</button>
         <button class="w-full h-12 mt-2 text-[15px] text-[#8c9199]" @click="cancelName">取消</button>
       </view>
     </view>

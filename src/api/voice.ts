@@ -1,58 +1,52 @@
 import { http } from '@/http/http'
-import type { IVoiceItem, IPlatformVoice, ISynthHistoryItem } from '@/store/voice'
 
 /**
- * 声音复刻 / TTS 合成接口（后端 voice 模块）
- * 注：以下路径为约定占位，待后端 voice 模块落地后按实际路由对齐。
- * 当前小程序侧通过 src/store/voice 的本地 demo 数据驱动 UI；后端就绪后，
- * 将 store 内 refresh*/addMyVoice 等 action 改为调用本文件函数即可。
+ * 声音复刻 / TTS 合成接口（后端 xinba-voice 模块）
+ * 路径与 com.xinba.controller.voice.VoiceController 严格对齐。
+ * 后端统一返回 R<T>，http 封装已解包为 data 部分。
  */
 
-/** 我的复刻音色列表 */
+/** 我的复刻音色列表（后端 VoiceCloneTaskVo[]：id/speakerId/name/status/demoAudio/isDefault） */
 export function listMyVoices() {
-  return http.get<IVoiceItem[]>('/voice/myVoices')
+  return http.get<any[]>('/voice/myVoices')
 }
 
-/** 平台默认音色（豆包 voice_type）列表 */
+/** 平台默认音色（火山 voice_type）列表（后端 VoicePlatformVoiceVo[]：id/voiceType/name/description/status） */
 export function listPlatformVoices() {
-  return http.get<IPlatformVoice[]>('/voice/platformVoices')
+  return http.get<any[]>('/voice/platformVoices')
 }
 
-/** 提交复刻训练：上传录音文件，返回训练任务 id */
-export function submitClone(formData: Record<string, any>) {
-  return http.post<{ taskId: string }>('/voice/clone', formData)
+/** 查询复刻训练状态（后端 VoiceCloneTaskVo） */
+export function getCloneStatus(taskId: number | string) {
+  return http.get<any>('/voice/clone/status', { taskId })
 }
 
-/** 查询训练任务状态 */
-export function getCloneStatus(taskId: string) {
-  return http.get<{ status: 'pending' | 'success' | 'fail'; speakerId?: string }>('/voice/clone/status', { taskId })
+/** TTS 合成：返回音频地址字符串（preview=true 为试听，不扣积分、不存历史） */
+export function synth(dto: { text: string; voiceId: string | number; preview?: boolean; prompt?: string; speechRate?: number }) {
+  return http.post<string>('/voice/synth', dto)
 }
 
-/** TTS 合成：返回音频地址（或任务 id） */
-export function synth(dto: {
-  text: string
-  /** 平台音色传 voice_type（字符串 id），复刻音色传 speaker_id（数字 id） */
-  voiceId: number | string
-}) {
-  return http.post<{ audioUrl: string }>('/voice/synth', dto)
-}
-
-/** 合成历史列表 */
+/** 合成历史列表（后端 VoiceSynthHistoryVo[]：id/voiceId/voiceName/text/audioUrl/createTime） */
 export function listSynthHistory() {
-  return http.get<ISynthHistoryItem[]>('/voice/synth/history')
+  return http.get<any[]>('/voice/synth/history')
 }
 
-/** 删除我的音色 */
+/** 删除我的复刻音色（id 为任务 taskId） */
 export function deleteVoice(id: number | string) {
   return http.delete('/voice/myVoices', { id })
 }
 
-/** 设为默认音色 */
+/** 设为默认音色（id 为任务 taskId） */
 export function setDefaultVoice(id: number | string) {
   return http.put('/voice/myVoices/default', { id })
 }
 
-/** 重命名音色 */
+/** 重命名音色（id 为任务 taskId） */
 export function renameVoice(id: number | string, name: string) {
   return http.put('/voice/myVoices/rename', { id, name })
+}
+
+/** 删除合成历史记录 */
+export function deleteSynthHistory(id: number | string) {
+  return http.delete(`/voice/synth/history?id=${id}`)
 }
