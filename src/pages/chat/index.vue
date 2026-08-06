@@ -22,8 +22,8 @@ const { conversations } = storeToRefs(chatStore)
 const { requireLogin } = useRequireLogin()
 const tokenStore = useTokenStore()
 
-// 进入列表页立即从后端拉取会话列表
-// （常驻子组件 onShow 不触发，统一由父页面 index.vue 在切 tab / 冷启动时通过 refreshChat 调用）
+
+
 function refreshChat() {
   chatStore.loadConversations()
 }
@@ -32,7 +32,7 @@ onLoad(() => {
 })
 defineExpose({ refreshChat })
 
-/** 精准解析并格式化后端接口返回的真实时间戳/时间字符串，完美兼容 13 位数字毫秒 */
+
 const formatTime = (t?: any): string => {
   if (!t) return ''
 
@@ -41,7 +41,7 @@ const formatTime = (t?: any): string => {
     d = t
   }
   else if (typeof t === 'number') {
-    // 关键修正：13 位/10 位数字毫秒时间戳原生解析
+
     d = new Date(t < 10000000000 ? t * 1000 : t)
   }
   else {
@@ -82,7 +82,7 @@ const formatTime = (t?: any): string => {
   return `${d.getFullYear()}-${month}-${day}`
 }
 
-// 动态从 store 的 conversations 映射出最近的聊天记录列表
+
 const chatList = computed(() => {
   return Object.values(conversations.value)
     .map((conv) => {
@@ -98,20 +98,20 @@ const chatList = computed(() => {
         unread: 0,
       }
     })
-    .reverse() // 最新的在前面
+    .reverse()
 })
 
-// 未登录/已注销：不展示会话列表，避免旧数据闪现
+
 const safeChatList = computed(() => (tokenStore.hasLogin ? chatList.value : []))
 
-// 跳转到聊天详情
+
 const goDetail = (sessionId: string, name: string) => {
   uni.navigateTo({
     url: `/pages/chat/detail?sessionId=${encodeURIComponent(sessionId)}&name=${encodeURIComponent(name)}`,
   })
 }
 
-// 删除会话
+
 const handleDelete = (sessionId: string, name: string) => {
   uni.showModal({
     title: '删除提示',
@@ -132,12 +132,12 @@ const handleDelete = (sessionId: string, name: string) => {
 
 <template>
   <view class="px-4 pt-12">
-    <!-- 顶部操作栏 -->
+
     <view class="flex items-center justify-between py-3">
       <view class="text-2xl font-extrabold text-[#1a1a1a]">智能聊天</view>
     </view>
 
-    <!-- 会话列表 -->
+
     <view class="mt-3 flex flex-col gap-3">
       <template v-if="safeChatList.length > 0">
         <view
@@ -163,7 +163,7 @@ const handleDelete = (sessionId: string, name: string) => {
         </view>
       </template>
 
-      <!-- 空状态 -->
+
       <view v-else class="flex flex-col items-center justify-center pt-20 pb-8 text-center">
         <view class="relative h-24 w-24 flex items-center justify-center mb-5 flex-shrink-0">
           <view class="absolute inset-0 rounded-full bg-white border border-solid border-[#e4e6eb]/60 shadow-sm animate-pulse" />

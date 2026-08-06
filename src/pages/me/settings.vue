@@ -9,7 +9,7 @@ definePage({
   },
 })
 
-// 分组卡片配置：图标 + 文案 + 跳转 key
+
 const groups = [
   [
     { key: 'account', label: '账号与安全', icon: 'i-carbon-user' },
@@ -39,7 +39,7 @@ const handleAction = (key: string) => {
       confirmColor: '#ff4d4f',
       success: (res) => {
         if (res.confirm) {
-          // 1. 物理擦除手机本地所有 Storage 缓存
+
           uni.clearStorageSync()
 
           uni.showToast({
@@ -47,7 +47,7 @@ const handleAction = (key: string) => {
             icon: 'success',
           })
 
-          // 2. 1秒后重新挂载大首页，使所有全局 Pinia store 恢复初始出厂设置
+
           setTimeout(() => {
             uni.reLaunch({
               url: '/pages/index/index',

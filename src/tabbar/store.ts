@@ -4,10 +4,10 @@ import { useUserStore } from '@/store/user'
 
 import { tabbarList as _tabbarList, selectedTabbarStrategy, TABBAR_STRATEGY_MAP } from './config'
 
-/** tabbarList 里面的 path 从 pages.config.ts 得到 */
+
 const baseTabbarList = reactive<CustomTabBarItem[]>(_tabbarList.map(item => ({
   ...item,
-  pagePath: item.pagePath.startsWith('/') ? item.pagePath : `/${item.pagePath}`, // 统一成 '/' 开头的路径
+  pagePath: item.pagePath.startsWith('/') ? item.pagePath : `/${item.pagePath}`,
 })))
 
 const userRoles = computed(() => {
@@ -60,14 +60,10 @@ function findTabbarIndexByPath(path?: string) {
   return tabbarList.value.findIndex(item => item.pagePath === normalizedPath)
 }
 
-/**
- * 自定义 tabbar 的状态管理，原生 tabbar 无需关注本文件
- * tabbar 状态，增加 storageSync 保证刷新浏览器时在正确的 tabbar 页面
- * 使用reactive简单状态，而不是 pinia 全局状态
- */
+
 const tabbarStore = reactive({
   // #ifdef MP-WEIXIN
-  // 小程序冷启动强制默认首页，不读取上次停留的 tab
+
   curIdx: 0,
   prevIdx: 0,
   // #ifndef MP-WEIXIN
@@ -93,7 +89,7 @@ const tabbarStore = reactive({
     }
 
     const normalizedPath = normalizeRoutePath(path)
-    // 容器页 /pages/index/index 包含多个 Tab 组件，如果当前已经在有效 Tab (如 '我的' Tab)，防止路由拦截误切回 0 (首页)
+
     if (normalizedPath === '/pages/index/index' && this.curIdx >= 0 && this.curIdx < list.length) {
       return
     }

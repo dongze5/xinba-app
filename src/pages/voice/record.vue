@@ -23,14 +23,14 @@ let tempFilePath = ''
 recorderManager.onStop((res) => {
   if (sec.value < 10) {
     uni.showToast({ title: '录音太短，请重新录制（至少 10 秒）', icon: 'none' })
-    return // 时长不足，不上传、不弹命名层
+    return
   }
   if (sec.value > 30) {
     uni.showToast({ title: '录音过长，请重新录制（10–30 秒）', icon: 'none' })
-    return // 时长超限，不上传、不弹命名层
+    return
   }
   tempFilePath = res.tempFilePath
-  // 录音完成 → 弹出命名层，确认后再上传训练
+
   showName.value = true
 })
 recorderManager.onError(() => {
@@ -63,7 +63,7 @@ function stopRec() {
   if (timer) { clearInterval(timer); timer = null }
 }
 
-/** 上传录音到后端 /voice/clone（uni.uploadFile 已通过全局拦截器自动附带登录态） */
+
 function uploadClone(nm: string, filePath: string): Promise<number> {
   return new Promise((resolve, reject) => {
     uni.uploadFile({
@@ -88,7 +88,7 @@ function uploadClone(nm: string, filePath: string): Promise<number> {
   })
 }
 
-/** 轮询训练状态，直到成功(2)/失败(3)或超时 */
+
 async function pollStatus(taskId: number) {
   for (let i = 0; i < 60; i++) {
     const st = await getCloneStatus(taskId)
@@ -127,7 +127,7 @@ onUnload(() => {
 
 <template>
   <view class="min-h-screen bg-[#f5f7f9]">
-    <!-- 录制中 -->
+
     <view v-if="!training" class="flex flex-col items-center justify-center" style="height: calc(100vh - 200px)">
       <view
         class="w-44 h-44 rounded-full flex items-center justify-center transition-all"
@@ -140,13 +140,13 @@ onUnload(() => {
       <text class="mt-2 text-[12px] text-[#8c9199]">{{ formatSec }}</text>
     </view>
 
-    <!-- 训练中 -->
+
     <view v-else class="flex flex-col items-center justify-center" style="height: calc(100vh - 200px)">
       <view class="w-16 h-16 border-4 border-[#e4e6eb] border-t-[#22D386] rounded-full animate-spin" />
       <text class="mt-5 text-[15px] text-[#1a1a1a]">正在生成你的专属音色…</text>
     </view>
 
-    <!-- 命名弹层 -->
+
     <view v-if="showName" class="fixed inset-0 z-50" @click="cancelName">
       <view class="absolute inset-0 bg-black/40" />
       <view class="absolute left-0 right-0 bottom-0 bg-white rounded-t-2xl p-4 pb-8 flex flex-col justify-center" @click.stop>

@@ -11,7 +11,7 @@ definePage({
   },
 })
 
-// 后端暂无隐私偏好接口，开关状态存本地 Storage
+
 const STORAGE_KEY = 'app_privacy_settings'
 const defaults = {
   recommend: true,

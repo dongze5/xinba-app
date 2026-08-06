@@ -13,19 +13,19 @@ import {
 } from '@/api/voice'
 
 export interface IVoiceItem {
-  /** 合成用 voiceId：复刻音色 = speakerId（S_/xinba 开头），平台音色 = voiceType */
+
   id: string
-  /** 复刻音色业务主键（删除/默认/重命名等管理操作用），平台音色无 */
+
   taskId?: number
   name: string
   def: boolean
-  /** 复刻成功后的试听音频地址 */
+
   demoAudio?: string
-  /** 训练状态 0提交 1训练中 2成功 3失败 */
+
   status?: string
 }
 export interface IPlatformVoice {
-  /** 合成用 voiceId = voiceType */
+
   id: string
   name: string
   desc: string
@@ -43,11 +43,11 @@ export interface ISynthHistoryItem {
   voiceName: string
   text: string
   time: string
-  /** 语音指令（语气/情感控制，仅平台音色，可空） */
+
   prompt?: string
-  /** 语速 speech_rate：[-50,100]，100=2.0倍速，-50=0.5倍速，缺省0（1.0倍速） */
+
   speechRate?: number
-  /** 历史音频地址（播放用） */
+
   audioUrl?: string
 }
 
@@ -55,14 +55,14 @@ export const useVoiceStore = defineStore(
   'voice',
   () => {
     const myVoices = ref<IVoiceItem[]>([])
-    // 平台音色来自后端配置，不持久化（始终以最新配置为准）
+
     const platformVoices = ref<IPlatformVoice[]>([])
     const synthHistory = ref<ISynthHistoryItem[]>([])
     const activeVoiceId = ref<string>('')
 
     const refreshMyVoices = async () => {
       const res = await listMyVoices()
-      // 仅展示训练成功(status=2)或已激活(status=4)的克隆音色，训练中/失败的不可用于 TTS 合成
+
       myVoices.value = (res || [])
         .filter((v: any) => v.status === '2' || v.status === '4')
         .map((v: any) => ({
@@ -94,7 +94,7 @@ export const useVoiceStore = defineStore(
         const res = await listSynthHistory()
         console.log('【语音合成调试】refreshHistory 接口返回的原始数据 res:', res)
         synthHistory.value = (res || []).map((v: any) => {
-          // 安全且精细的日期时间转换函数，完美兼容数字时间戳与ISO字符串
+
           const formatTime = (tVal: any): string => {
             if (!tVal) return '—'
             let d: Date
@@ -129,7 +129,7 @@ export const useVoiceStore = defineStore(
       ensureActiveVoice()
     }
 
-    /** 保证 activeVoiceId 一定是当前可选音色之一，否则回退到默认/第一个 */
+
     const ensureActiveVoice = () => {
       const allIds = [
         ...myVoices.value.map((v) => v.id),
@@ -148,13 +148,7 @@ export const useVoiceStore = defineStore(
       activeVoiceId.value = id
     }
 
-    /**
-     * 语音合成（底层调用后端 /voice/synth）
-     * @param text 文本
-     * @param voiceId 指定音色 voiceId（不传则用当前 activeVoiceId）
-     * @param preview true=试听，不扣积分、不存历史
-     * @returns 合成音频地址
-     */
+
     const synth = async (text: string, voiceId?: string, preview = false, prompt?: string, speechRate?: number): Promise<string> => {
       const vid = voiceId || activeVoiceId.value
       if (!vid) throw new Error('请先选择音色')
@@ -206,7 +200,7 @@ export const useVoiceStore = defineStore(
   },
   {
     persist: {
-      // 仅持久化当前选中的音色，列表/历史均来自后端
+
       paths: ['activeVoiceId'],
     },
   },

@@ -17,7 +17,7 @@ definePage({
 const worksStore = useWorksStore()
 const { workMap, myWorks, collected, downloads, collectList } = storeToRefs(worksStore)
 
-// 热门作品（查看更多页）：调全量接口，展示所有启用项（首页仅截取前 5 条）
+
 const hotList = ref<IHotWorkItem[]>([])
 const loadHot = async () => {
   try {
@@ -29,11 +29,11 @@ const loadHot = async () => {
   }
 }
 
-// 收藏列表（灵感收藏页）：使用 store 内的 collectList（由 worksStore.loadCollect 拉取）
+
 
 const pageType = ref('myworks')
 
-// 页面加载解析类型
+
 onLoad((options: Record<string, string | undefined>) => {
   if (options && options.type) {
     pageType.value = options.type
@@ -45,7 +45,7 @@ onLoad((options: Record<string, string | undefined>) => {
 
     uni.setNavigationBarTitle({ title })
   }
-  // 热门作品页拉取全量启用数据（首页仅截取前 5 条，这里展示所有）
+
   if (pageType.value === 'hot') {
     loadHot()
   }
@@ -54,13 +54,13 @@ onLoad((options: Record<string, string | undefined>) => {
     }
 })
 
-// 返回页面时刷新（收藏/热门作品数据可能已变化）
+
 onShow(() => {
   if (pageType.value === 'hot') loadHot()
   else if (pageType.value === 'collected' || pageType.value === 'fav') worksStore.loadCollect()
 })
 
-// 根据类型过滤出要显示的 ID 列表（非 hot 类型仍走原有作品数据）
+
 const displayIds = computed(() => {
   if (pageType.value === 'myworks') return myWorks.value
   if (pageType.value === 'collected' || pageType.value === 'fav') return collected.value
@@ -68,7 +68,7 @@ const displayIds = computed(() => {
   return []
 })
 
-// 统一渲染列表（归一化为 {id,title,color,cover}），hot 取自接口，其余取自 workMap
+
 const displayList = computed(() => {
   if (pageType.value === 'hot') {
     return hotList.value.map(i => ({
@@ -79,7 +79,7 @@ const displayList = computed(() => {
     }))
   }
   if (pageType.value === 'collected' || pageType.value === 'fav') {
-    // 接口真实收藏（hot 类，含标题/封面）
+
     const fromApi = collectList.value.map(i => ({
       id: String(i.workId),
       title: i.title,
@@ -87,7 +87,7 @@ const displayList = computed(() => {
       cover: i.cover,
       workType: i.workType,
     }))
-    // 本地生成图兜底（不在接口返回中的本地作品，当前生成图未落库）
+
     const localGen = collected.value
       .filter(id => workMap.value[id] && !collectList.value.some(c => c.workId === id))
       .map((id) => {
@@ -104,7 +104,7 @@ const displayList = computed(() => {
     .filter(Boolean) as { id: string; title?: string; color?: string; cover?: string }[]
 })
 
-// 空状态下的展示内容与操作
+
 const emptyConfig = computed(() => {
   const cfg = {
     icon: 'i-carbon-image',
@@ -138,7 +138,7 @@ const emptyConfig = computed(() => {
   return cfg
 })
 
-// 按钮引导跳转
+
 const handleEmptyAction = () => {
   const cfg = emptyConfig.value
   if (cfg.goTab) {
@@ -158,9 +158,9 @@ const handleEmptyAction = () => {
   }
 }
 
-// 查看详情页
+
 const viewDetail = (id: string) => {
-  // 热门作品：配置了外链则直接打开外链，否则进生图详情页
+
   if (pageType.value === 'hot') {
     const item = hotList.value.find(i => String(i.id) === id)
     if (item && item.url && /^https?:\/\//i.test(item.url)) {
@@ -173,7 +173,7 @@ const viewDetail = (id: string) => {
     uni.navigateTo({ url: `/pages/works/detail?id=${id}&from=hot` })
     return
   }
-  // 收藏来源：hot 类收藏透传完整对象进详情（from=hot），生成图兜底走本地
+
   if (pageType.value === 'collected' || pageType.value === 'fav') {
     const item = collectList.value.find(c => c.workId === id)
     if (item && item.workType === 'hot') {
@@ -189,13 +189,13 @@ const viewDetail = (id: string) => {
   })
 }
 
-// 判断是否已被收藏（接口收藏 + 本地兜底）
+
 const isFaved = (id: string) => collected.value.includes(id) || collectList.value.some(c => c.workId === id)
 </script>
 
 <template>
   <view class="min-h-screen bg-[#f5f7f9] px-4 py-4">
-    <!-- 空状态展示 (高保真扁平) -->
+
     <view v-if="!displayList.length" class="flex flex-col items-center justify-center py-20 text-center">
       <view class="h-22 w-22 flex items-center justify-center rounded-[28px] bg-green-50 text-[#22D386] mb-6">
         <view :class="[emptyConfig.icon, 'inline-block text-4xl']" />
@@ -210,7 +210,7 @@ const isFaved = (id: string) => collected.value.includes(id) || collectList.valu
       </button>
     </view>
 
-    <!-- 网格列表展示 -->
+
     <view v-else class="grid grid-cols-2 gap-3">
       <view
         v-for="item in displayList"
@@ -232,7 +232,7 @@ const isFaved = (id: string) => collected.value.includes(id) || collectList.valu
         <span class="relative z-10 mb-2 inline-block self-start rounded-lg bg-black/35 px-2 py-0.5 text-3 font-semibold text-white">
           {{ item.title }}
         </span>
-        <!-- 收藏星星角标 -->
+
         <view
           v-if="isFaved(item.id)"
           class="absolute top-2 right-2 z-10 h-6 w-6 flex items-center justify-center rounded-full bg-black/35 text-[11px] text-yellow-400 font-bold"

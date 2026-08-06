@@ -22,30 +22,30 @@ const walletStore = useWalletStore()
 const { paying, invokePay } = usePointsPay()
 
 const records = ref<IRechargeRecord[]>([])
-/** 当前正在支付的订单号，仅禁用对应按钮，不影响列表其他按钮 */
+
 const repayingOrderNo = ref<string | null>(null)
 
-// 分页状态
+
 const pageNum = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 const loading = ref(false)
 const isFinished = ref(false)
 
-// 支付流程结束（成功/超时/失败）后清除按钮状态
+
 watch(paying, (val) => {
   if (!val)
     repayingOrderNo.value = null
 })
 
-// 金额分转元
+
 const fmtAmount = (fen: number) => (fen / 100).toFixed(2)
 
-// 格式化时间：后端 java.util.Date 可能序列化为时间戳数字或字符串，需兼容
+
 const fmtTime = (time?: number | string) => {
   if (!time)
     return ''
-  // iOS JavaScriptCore 解析日期要求 ISO 格式（空格替换为 T）
+
   const raw = typeof time === 'string' ? time.replace(' ', 'T') : time
   const d = new Date(raw)
   if (Number.isNaN(d.getTime()))
@@ -54,10 +54,10 @@ const fmtTime = (time?: number | string) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
-// 展示时间：已发货用支付时间，其余用创建时间
+
 const showTime = (item: IRechargeRecord) => fmtTime(item.status === '4' ? item.payTime : item.createTime)
 
-// 订单状态（与微信虚拟支付状态对齐）
+
 const statusMap: Record<string, { text: string, color: string }> = {
   1: { text: '待支付', color: '#ff9500' },
   2: { text: '已支付', color: '#22D386' },
@@ -102,19 +102,19 @@ const loadRecords = async (isRefresh = false) => {
   }
 }
 
-// 下拉刷新
+
 onPullDownRefresh(() => {
   loadRecords(true)
 })
 
-// 触底加载更多
+
 onReachBottom(() => {
   if (loading.value || isFinished.value) return
   pageNum.value++
   loadRecords(false)
 })
 
-// 待支付订单继续支付：复用原订单重新签名后调起支付
+
 const handleRepay = async (item: IRechargeRecord) => {
   if (paying.value)
     return
@@ -148,7 +148,7 @@ const goRecharge = () => {
 
 <template>
   <view class="min-h-screen bg-[#f5f7f9] px-4 py-4 pb-8">
-    <!-- 空记录 -->
+
     <view v-if="!records.length && !loading" class="flex flex-col items-center justify-center py-24 text-center">
       <view class="h-22 w-22 flex items-center justify-center rounded-[28px] bg-green-50 text-[#22D386] mb-5">
         <view class="i-carbon-wallet inline-block text-4xl" />
@@ -163,7 +163,7 @@ const goRecharge = () => {
       </button>
     </view>
 
-    <!-- 充值列表 -->
+
     <view v-else class="flex flex-col gap-3">
       <view
         v-for="item in records"
@@ -186,7 +186,7 @@ const goRecharge = () => {
           <view class="mt-1 text-xs text-[#8c9199]">{{ showTime(item) }}</view>
         </view>
 
-        <!-- 待支付(1)：继续支付按钮（仅当前支付的订单按钮禁用） -->
+
         <button
           v-if="item.status === '1'"
           class="h-8 px-4 rounded-xl bg-[#22D386] text-white text-xs font-bold active:scale-95 flex items-center justify-center"
@@ -196,17 +196,17 @@ const goRecharge = () => {
         >
           {{ repayingOrderNo === item.outTradeNo ? '支付中...' : '继续支付' }}
         </button>
-        <!-- 已发货(4)：实付金额 -->
+
         <view v-else-if="item.status === '4'" class="text-sm font-extrabold text-[#22D386]">
           ¥{{ fmtAmount(item.amount) }}
         </view>
-        <!-- 其他状态：金额置灰 -->
+
         <view v-else class="text-sm font-bold text-[#b2b8c2]">
           ¥{{ fmtAmount(item.amount) }}
         </view>
       </view>
 
-      <!-- 分页加载提示 -->
+
       <view v-if="records.length" class="text-center py-4 text-xs text-[#8c9199]">
         <text v-if="loading">加载中...</text>
         <text v-else-if="isFinished">已加载全部充值记录</text>

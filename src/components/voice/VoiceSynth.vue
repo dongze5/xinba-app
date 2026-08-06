@@ -14,7 +14,7 @@ const walletStore = useWalletStore()
 const tokenStore = useTokenStore()
 const { myVoices, platformVoices, synthHistory, activeVoiceId } = storeToRefs(voiceStore)
 const { requireLogin } = useRequireLogin()
-// 父页面 index.vue 通过 provide 注入的滚动置顶函数（声音 Tab 的 scroll-view 才是真实滚动容器）
+
 const scrollVoiceToTop = inject<() => void>('scrollVoiceToTop')
 
 const text = ref('')
@@ -27,8 +27,8 @@ function onRateChange(e: any) {
 const previewId = ref<string | null>(null)
 const playingIdx = ref<number | null>(null)
 
-// 平台音色（2.0 大模型）的 voiceType 均以 "zh_" 开头；克隆音色 speakerId 以 "xinba" 开头。
-// 旧逻辑用 S_/icl_ 前缀判断会误把所有克隆音色当成平台音色，故改为按 zh_ 前缀判定。
+
+
 const isPlatformVoice = computed(() => {
   const vid = activeVoiceId.value
   if (!vid) return false
@@ -41,7 +41,7 @@ function refreshVoice() {
 onShow(() => refreshVoice())
 defineExpose({ refreshVoice })
 
-// 监听登录 Token 生效后自动刷新列表，彻底解决冷启动无感登录滞后导致的 401 报错与列表空白问题
+
 watch(
   () => tokenStore.validToken,
   (newToken) => {
@@ -89,7 +89,7 @@ function playAudio(url: string, onEnd?: () => void) {
     handleEnd()
   })
 
-  // 监听播放进度，到达末尾时强制触发完成复位
+
   audioCtx.onTimeUpdate(() => {
     if (audioCtx && audioCtx.duration > 0 && audioCtx.currentTime >= audioCtx.duration - 0.2) {
       handleEnd()
@@ -111,11 +111,11 @@ function togglePreview(id: string, e: Event) {
   }
   previewId.value = id
 
-  // 查找当前点击的音色配置
+
   const v = myVoices.value.find(x => x.id === id)
     || platformVoices.value.find(x => x.id === id)
 
-  // 优化：若已存在静态试听音频，直接播放，不消耗任何合成接口和火山资源！
+
   if (v && v.demoAudio) {
     console.log('【语音合成调试】检测到配置了静态试听音频，直接播放:', v.demoAudio)
     playAudio(v.demoAudio, () => { previewId.value = null })
@@ -156,9 +156,9 @@ function doSynth() {
       text.value = ''
       promptText.value = ''
       uni.showToast({ title: '合成成功', icon: 'none' })
-      // 强行刷新一次最新音色和历史记录列表（拉取后端最新插入的数据）
+
       await voiceStore.refreshVoice()
-      // 直接取历史记录第一条（刚刚生成出的最新音频）进行播放，100% 规避返回值解析问题
+
       if (synthHistory.value && synthHistory.value.length > 0) {
         const latestAudio = synthHistory.value[0].audioUrl
         console.log('【语音合成调试】真正合成成功，从历史记录第一条获取的最新音频 URL 为:', latestAudio)
@@ -231,14 +231,14 @@ function reuseHistory(item: any, e: Event) {
   if (item.text) {
     text.value = item.text
   }
-  // 无论历史是否带语音指令，都先把指令框清空，有值再回填（防止旧指令残留）
+
   promptText.value = item.prompt || ''
-  // 语速：历史有值才回填，否则归位到默认 1.0 倍速（0）
+
   speechRate.value = item.speechRate ?? 0
   if (item.voiceId) {
     setActiveVoice(item.voiceId)
   }
-  // 复用后置顶：由父页面 scroll-view 控制（小程序页面级 pageScrollTo 在此 tab 架构下无效）
+
   scrollVoiceToTop?.()
 }
 
@@ -259,17 +259,17 @@ function useTemplate(tplText: string, tplPrompt: string) {
 
 <template>
   <view class="px-4 pt-12">
-    <!-- 页头 -->
+
     <view class="pb-2 pt-2">
       <view class="text-2xl font-extrabold text-[#1a1a1a]">声音合成</view>
       <view class="mt-1 text-sm text-[#8c9199]">选个音色，把文字读出来</view>
     </view>
 
-    <!-- 合成卡片 -->
+
     <view class="mt-4 rounded-2xl bg-white p-4.5 shadow-sm">
       <view class="text-sm font-bold text-[#1a1a1a] mb-2.5">选择音色</view>
 
-      <!-- 平台音色 -->
+
       <view class="text-xs text-[#8c9199] mb-2">平台音色</view>
       <scroll-view scroll-x class="w-full" :show-scrollbar="false">
         <view class="flex items-stretch gap-2.5 pb-1">
@@ -306,7 +306,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
         </view>
       </scroll-view>
 
-      <!-- 我的音色 -->
+
       <view class="flex items-center justify-between mt-4 mb-2">
         <text class="text-xs text-[#8c9199]">我的音色</text>
         <text class="text-xs text-[#22D386] font-semibold active:opacity-70 cursor-pointer" @click="goMyVoices">我的声音 ›</text>
@@ -339,7 +339,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
         </view>
       </scroll-view>
 
-      <!-- 语音指令输入（控制语气情感，仅平台音色支持） -->
+
       <view v-if="isPlatformVoice" class="mt-4 flex items-center gap-2.5 rounded-xl bg-[#f7f8fa] px-3.5 py-2.5 border border-solid border-transparent">
         <text class="text-xs text-[#8c9199] font-bold flex-shrink-0">语音指令</text>
         <input
@@ -350,7 +350,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
         />
       </view>
 
-      <!-- 语速调节（speech_rate: [-50,100]，100=2.0倍速，-50=0.5倍速） -->
+
       <view class="mt-4 flex items-center gap-3 rounded-xl bg-[#f7f8fa] px-3.5 py-3">
         <text class="text-xs text-[#8c9199] font-bold flex-shrink-0">语速</text>
         <slider
@@ -368,7 +368,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
         <text class="text-xs text-[#22D386] font-bold flex-shrink-0 w-12 text-right">{{ speedLabel }}</text>
       </view>
 
-      <!-- 文本输入 -->
+
       <view class="mt-3.5 rounded-xl bg-[#f7f8fa] p-3">
         <textarea
           v-model="text"
@@ -386,7 +386,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
       </view>
     </view>
 
-    <!-- 语气指令示例文本（仅平台音色支持） -->
+
     <view v-if="isPlatformVoice" class="mt-4">
       <view class="text-xs text-[#8c9199] mb-2 font-bold">语音指令</view>
       <scroll-view scroll-x class="w-full" :show-scrollbar="false">
@@ -402,7 +402,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
       </scroll-view>
     </view>
 
-    <!-- 合成按钮 -->
+
     <view class="mt-5 text-center">
       <button
         class="w-full h-13 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#22D386] text-white text-base font-bold shadow-md transition-all active:scale-98 border-none"
@@ -413,7 +413,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
     </view>
 
 
-    <!-- 历史 -->
+
     <view class="mt-6">
       <view class="text-base font-extrabold text-[#1a1a1a] mb-3.5">历史生成</view>
       <view v-if="synthHistory.length" class="flex flex-col gap-3 pb-8">
@@ -422,7 +422,7 @@ function useTemplate(tplText: string, tplPrompt: string) {
           class="rounded-xl p-3.5 border border-solid transition-all duration-200"
           :class="playingIdx === i ? 'border-[#22D386] bg-[#f4fcf7]' : 'border-[#f0f2f5] bg-white'"
         >
-          <!-- 卡片头部：音色类型 & 分享控制 -->
+
           <view class="flex items-center justify-between mb-3">
             <view class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#f2f3f5] text-[11px] text-[#5c6066] font-bold">
               <text class="truncate" style="max-width: 220rpx;">{{ h.voiceName }}</text>
@@ -445,25 +445,25 @@ function useTemplate(tplText: string, tplPrompt: string) {
             </view>
           </view>
 
-          <!-- 合成文本段落 -->
+
           <view class="pl-2.5 border-0 border-l-[3px] border-solid border-[#22D386] text-[13.5px] text-[#2d3033] leading-relaxed line-clamp-3 mb-3">
             {{ h.text }}
           </view>
 
-          <!-- 卡片底部：时间 & 复用胶囊 & 播放控制 -->
+
           <view class="flex items-center justify-between pt-1">
             <view class="flex items-center gap-1 text-[10px] text-[#a0a5ad]">
               <text>{{ h.time }}</text>
             </view>
             <view class="flex items-center gap-2.5">
-              <!-- 复用：绿色描边幽灵胶囊，按压填充品牌绿反白 -->
+
               <view
                 class="inline-flex items-center px-3 py-1 rounded-full bg-[#22D386] text-white text-[12px] font-bold transition-all active:scale-95 active:opacity-80 cursor-pointer select-none"
                 @click.stop="reuseHistory(h, $event)"
               >
                 <text class="inline-block">复用</text>
               </view>
-              <!-- 扁平播放波形圆形按钮 -->
+
               <view class="hplay-circle" :class="{ playing: playingIdx === i }" @click.stop="togglePlay(i, $event)">
                 <view v-if="playingIdx !== i" class="play-triangle"></view>
                 <view v-else class="hplay-waves">

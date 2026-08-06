@@ -16,7 +16,7 @@ defineOptions({
 
 const targetUrl = ref('')
 
-// 仅允许 http(s) 外链，避免意外跳转到内部协议或被注入
+
 const isSafeUrl = (u: string) => /^https?:\/\//i.test(u)
 
 onLoad((options: Record<string, string | undefined> | undefined) => {

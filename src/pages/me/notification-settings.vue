@@ -11,7 +11,7 @@ definePage({
   },
 })
 
-// 后端暂无通知偏好接口，开关状态存本地 Storage
+
 const STORAGE_KEY = 'app_notification_settings'
 const defaults = {
   newMsg: true,

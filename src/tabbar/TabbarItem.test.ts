@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TabbarItem from './TabbarItem.vue'
 
-// mock tabbar store，避免 uni.getStorageSync 在模块加载时执行
+
 vi.mock('./store', () => ({
   tabbarStore: { curIdx: 0 },
 }))

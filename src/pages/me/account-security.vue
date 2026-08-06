@@ -22,7 +22,7 @@ const userInfo = computed(() => userStore.userInfo)
 const isLogin = computed(() => !!userInfo.value.userId && userInfo.value.userId !== -1)
 const displayId = computed(() => isLogin.value ? userInfo.value.userId : '未登录')
 
-// 退出登录：复用已有 tokenStore.logout()（清本地 + 调后端注销），再回首页
+
 const onLogout = () => {
   uni.showModal({
     title: '退出登录',
@@ -39,7 +39,7 @@ const onLogout = () => {
   })
 }
 
-// 注销账号：调后端 DELETE /user/cancelAccount（软删除用户 + 清会话），再回首页
+
 const onCancelAccount = () => {
   uni.showModal({
     title: '注销账号',
@@ -50,7 +50,7 @@ const onCancelAccount = () => {
         uni.showLoading({ title: '注销中...' })
         try {
           await cancelAccount()
-          // 后端已清会话 + 软删用户，本地状态同步清理
+
           await tokenStore.logout()
           tabbarStore.setCurIdx(0)
           uni.hideLoading()
@@ -69,7 +69,7 @@ const onCancelAccount = () => {
 
 <template>
   <view class="min-h-screen bg-[#f5f7f9] px-4 pt-4 pb-10">
-    <!-- 账号信息卡片 -->
+
     <view class="mt-3 flex items-center rounded-2xl bg-white p-5 shadow-sm">
       <image
         :src="userInfo.avatar"
@@ -84,7 +84,7 @@ const onCancelAccount = () => {
       </view>
     </view>
 
-    <!-- 操作区：退出登录 / 注销账号 合并到同一卡片，iOS 设置页标准样式 -->
+
     <view class="mt-3 overflow-hidden rounded-2xl bg-white shadow-sm">
       <button
         class="h-12 w-full border-none bg-white text-[15px] font-bold text-[#1a1a1a] active:bg-gray-50 m-0"

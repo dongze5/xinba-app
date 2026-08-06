@@ -23,10 +23,10 @@ const walletStore = useWalletStore()
 const tokenStore = useTokenStore()
 const { points } = storeToRefs(walletStore)
 
-// 积分明细（后端流水，按时间倒序）
+
 const ledgerList = ref<IPointsLedgerItem[]>([])
 
-// 分页状态
+
 const pageNum = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
@@ -67,7 +67,7 @@ const loadLedger = async (isRefresh = false) => {
   }
 }
 
-// 下拉刷新
+
 onPullDownRefresh(() => {
   if (tokenStore.hasLogin) {
     walletStore.refreshBalance()
@@ -77,14 +77,14 @@ onPullDownRefresh(() => {
   }
 })
 
-// 触底加载更多
+
 onReachBottom(() => {
   if (loading.value || isFinished.value) return
   pageNum.value++
   loadLedger(false)
 })
 
-// 页面显示时同步后端积分余额与明细
+
 onShow(() => {
   if (tokenStore.hasLogin) {
     walletStore.refreshBalance()
@@ -92,14 +92,14 @@ onShow(() => {
   }
 })
 
-// 格式化积分
+
 const fmt = (num: number) => num.toLocaleString('en-US')
 
-// 格式化时间：后端 java.util.Date 可能序列化为时间戳数字或字符串，需兼容
+
 const fmtTime = (time?: number | string) => {
   if (!time)
     return ''
-  // iOS JavaScriptCore 解析日期要求 ISO 格式（空格替换为 T）
+
   const raw = typeof time === 'string' ? time.replace(' ', 'T') : time
   const d = new Date(raw)
   if (Number.isNaN(d.getTime()))
@@ -111,7 +111,7 @@ const fmtTime = (time?: number | string) => {
 
 <template>
   <view class="min-h-screen bg-[#f5f7f9] px-4 py-4 pb-12">
-    <!-- 积分钱包卡片 (高保真纯色扁平) -->
+
     <view class="rounded-2xl bg-[#22D386] p-5 text-white shadow-sm">
       <view class="flex justify-between items-center">
         <span class="text-sm opacity-90">我的积分</span>
@@ -131,10 +131,10 @@ const fmtTime = (time?: number | string) => {
       </view>
     </view>
 
-    <!-- 积分明细标题 -->
+
     <view class="text-sm font-bold text-[#8c9199] px-1 py-4">积分明细</view>
 
-    <!-- 空明细状态 -->
+
     <view v-if="!ledgerList.length && !loading" class="flex flex-col items-center justify-center py-16 text-center">
       <view class="h-22 w-22 flex items-center justify-center rounded-[28px] bg-green-50 text-[#22D386] mb-5">
         <view class="i-carbon-flow-connection inline-block text-[#22D386] text-4xl" />
@@ -149,7 +149,7 @@ const fmtTime = (time?: number | string) => {
       </button>
     </view>
 
-    <!-- 明细流水列表 -->
+
     <view v-else class="flex flex-col gap-3">
       <view
         v-for="item in ledgerList"
@@ -174,14 +174,14 @@ const fmtTime = (time?: number | string) => {
         </view>
       </view>
 
-      <!-- 分页加载提示 -->
+
       <view v-if="ledgerList.length" class="text-center py-4 text-xs text-[#8c9199]">
         <text v-if="loading">加载中...</text>
         <text v-else-if="isFinished">已加载全部积分明细</text>
       </view>
     </view>
 
-    <!-- 引入的全局充值弹窗 -->
+
     <RechargePopup />
   </view>
 </template>

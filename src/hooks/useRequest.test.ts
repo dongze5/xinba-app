@@ -3,11 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import useRequest from './useRequest'
 
-/**
- * 在 Vue 应用上下文中运行 composable。
- * composable 的 ref/computed/onMounted 只能在 setup() 内使用，
- * withSetup 通过挂载一个临时组件来提供这个上下文。
- */
+
 function withSetup<T>(composableFn: () => T): T {
   let result!: T
   const Comp = defineComponent({
@@ -67,7 +63,7 @@ describe('useRequest', () => {
     const { data } = withSetup(() => useRequest(asyncFn, { immediate: true }))
 
     expect(asyncFn).toHaveBeenCalledTimes(1)
-    // 等待 Promise 完成
+
     await asyncFn.mock.results[0].value
     expect(data.value).toBe('eager')
   })

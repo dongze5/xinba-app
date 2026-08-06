@@ -107,13 +107,13 @@ function copyText() {
 
 function goSynth() {
   stopAudio()
-  tabbarStore.setCurIdx(1) // 切换到语音合成 Tab (索引 1)
+  tabbarStore.setCurIdx(1)
   uni.reLaunch({
     url: '/pages/index/index'
   })
 }
 
-// 支持当前页面再次分享
+
 onShareAppMessage(() => {
   return {
     title: text.value ? `【AI语音收听】"${text.value.slice(0, 20)}..."` : '好友给你分享了一段超拟真的AI语音',
@@ -124,9 +124,9 @@ onShareAppMessage(() => {
 
 <template>
   <view class="w-full min-h-screen bg-[#f8f9fa] px-4 py-6 flex flex-col justify-between box-border max-w-full overflow-x-hidden">
-    <!-- 顶部卡片区 -->
+
     <view class="w-full box-border max-w-full">
-      <!-- 品牌 Header -->
+
       <view class="flex items-center justify-between mb-4 w-full box-border">
         <view class="flex items-center gap-2">
           <view class="w-8 h-8 rounded-full bg-[#22D386] flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
@@ -139,9 +139,9 @@ onShareAppMessage(() => {
         </view>
       </view>
 
-      <!-- 音频主展示卡片 -->
+
       <view class="w-full bg-white rounded-2xl p-4.5 border border-solid border-[#e8ecef] shadow-sm mb-5 box-border max-w-full">
-        <!-- 文本内容 header -->
+
         <view class="text-xs text-[#8c9199] font-bold mb-2 flex items-center justify-between w-full box-border">
           <text>朗读内容：</text>
           <text class="text-[#22D386] active:opacity-80 transition-all cursor-pointer font-semibold" @click="copyText">复制文本</text>
@@ -150,10 +150,10 @@ onShareAppMessage(() => {
           {{ text || '暂无朗读文本' }}
         </view>
 
-        <!-- 播放器核心控制区：完美复用历史生成的波形播放按钮 -->
+
         <view class="bg-[#f4fcf7] rounded-xl p-3.5 border border-solid border-[#d5f5e5] flex items-center justify-between gap-3 w-full box-border">
           <view class="flex items-center gap-3 flex-1 min-w-0">
-            <!-- 扁平播放波形圆形按钮（完全复用历史生成样式） -->
+
             <view class="hplay-circle" :class="{ playing: isPlaying }" @click="togglePlay">
               <view v-if="!isPlaying" class="play-triangle"></view>
               <view v-else class="hplay-waves">
@@ -173,7 +173,7 @@ onShareAppMessage(() => {
       </view>
     </view>
 
-    <!-- 底部行动转化区 (CTA) -->
+
     <view class="w-full pb-6 box-border max-w-full">
       <view class="bg-white rounded-2xl p-4 border border-solid border-[#e8ecef] text-center shadow-sm w-full box-border">
         <view class="text-sm font-extrabold text-[#1a1a1a] mb-1">
@@ -194,7 +194,7 @@ onShareAppMessage(() => {
 </template>
 
 <style scoped>
-/* 历史生成完全一致的扁平播放按钮与音波样式 */
+
 .hplay-circle {
   width: 40px;
   height: 40px;

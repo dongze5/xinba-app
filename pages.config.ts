@@ -18,6 +18,6 @@ export default defineUniPages({
       '^mp-html$': 'mp-html/dist/uni-app/components/mp-html/mp-html.vue',
     },
   },
-  // tabbar 的配置统一在 “./src/tabbar/config.ts” 文件中
+
   tabBar: tabBar as any,
 })

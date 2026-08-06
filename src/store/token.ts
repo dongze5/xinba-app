@@ -3,7 +3,7 @@ import type {
 } from '@/api/login'
 import type { IAuthLoginRes } from '@/api/types/login'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue' // 修复：导入 computed
+import { computed, ref } from 'vue'
 import {
   login as _login,
   logout as _logout,
@@ -15,7 +15,7 @@ import { isDoubleTokenRes, isSingleTokenRes } from '@/api/types/login'
 import { isDoubleTokenMode } from '@/utils'
 import { useUserStore } from './user'
 
-// 初始化状态
+
 const tokenInfoState = isDoubleTokenMode
   ? {
       accessToken: '',
@@ -31,26 +31,21 @@ const tokenInfoState = isDoubleTokenMode
 export const useTokenStore = defineStore(
   'token',
   () => {
-    // 定义用户信息
+
     const tokenInfo = ref<IAuthLoginRes>({ ...tokenInfoState })
 
-    // 添加一个时间戳 ref 作为响应式依赖
+
     const nowTime = ref(Date.now())
-    /**
-     * 更新响应式数据:now
-     * 确保isTokenExpired/isRefreshTokenExpired重新计算,而不是用错误过期缓存值
-     * 可useTokenStore内部适时调用;也可链式调用:tokenStore.updateNowTime().hasLogin
-     * @returns 最新的tokenStore实例
-     */
+
     const updateNowTime = () => {
       nowTime.value = Date.now()
       return useTokenStore()
     }
 
-    // 设置用户信息
+
     const setTokenInfo = (val: IAuthLoginRes) => {
       updateNowTime()
-      
+
       const adaptedVal = { ...val } as IAuthLoginRes & { access_token?: string, expire_in?: number }
       if (adaptedVal.access_token && !(adaptedVal as any).token) {
         (adaptedVal as any).token = adaptedVal.access_token
@@ -58,18 +53,18 @@ export const useTokenStore = defineStore(
       if (adaptedVal.expire_in && !(adaptedVal as any).expiresIn) {
         (adaptedVal as any).expiresIn = adaptedVal.expire_in
       }
-      
+
       tokenInfo.value = adaptedVal
 
-      // 计算并存储过期时间
+
       const now = Date.now()
       if (isSingleTokenRes(adaptedVal)) {
-        // 单token模式
+
         const expireTime = now + adaptedVal.expiresIn * 1000
         uni.setStorageSync('accessTokenExpireTime', expireTime)
       }
       else if (isDoubleTokenRes(adaptedVal)) {
-        // 双token模式
+
         const accessExpireTime = now + adaptedVal.accessExpiresIn * 1000
         const refreshExpireTime = now + adaptedVal.refreshExpiresIn * 1000
         uni.setStorageSync('accessTokenExpireTime', accessExpireTime)
@@ -77,9 +72,7 @@ export const useTokenStore = defineStore(
       }
     }
 
-    /**
-     * 判断token是否过期
-     */
+
     const isTokenExpired = computed(() => {
       if (!tokenInfo.value) {
         return true
@@ -93,9 +86,7 @@ export const useTokenStore = defineStore(
       return now >= expireTime
     })
 
-    /**
-     * 判断refreshToken是否过期
-     */
+
     const isRefreshTokenExpired = computed(() => {
       if (!isDoubleTokenMode)
         return true
@@ -108,15 +99,12 @@ export const useTokenStore = defineStore(
       return now >= refreshExpireTime
     })
 
-    /**
-     * 登录成功后处理逻辑
-     * @param tokenInfo 登录返回的token信息
-     */
+
     async function _postLogin(tokenInfo: IAuthLoginRes) {
       setTokenInfo(tokenInfo)
       const userStore = useUserStore()
       await userStore.fetchUserInfo()
-      // 重新登录后，重新调用相关业务数据接口，保证「我的」积分、聊天会话等显示最新
+
       try {
         const { useWalletStore } = await import('@/store/wallet')
         const { useChatStore } = await import('@/store/chat')
@@ -136,13 +124,7 @@ export const useTokenStore = defineStore(
       }
     }
 
-    /**
-     * 用户登录
-     * 有的时候后端会用一个接口返回token和用户信息，有的时候会分开2个接口，一个获取token，一个获取用户信息
-     * （各有利弊，看业务场景和系统复杂度），这里使用2个接口返回的来模拟
-     * @param loginForm 登录参数
-     * @returns 登录结果
-     */
+
     const login = async (loginForm: ILoginForm) => {
       try {
         const res = await _login(loginForm)
@@ -159,15 +141,10 @@ export const useTokenStore = defineStore(
       }
     }
 
-    /**
-     * 微信登录
-     * 有的时候后端会用一个接口返回token和用户信息，有的时候会分开2个接口，一个获取token，一个获取用户信息
-     * （各有利弊，看业务场景和系统复杂度），这里使用2个接口返回的来模拟
-     * @returns 登录结果
-     */
+
     const wxLogin = async () => {
       try {
-        // 获取微信小程序登录的code
+
         const code = await getWxCode()
         console.log('微信登录-code: ', code)
         const res = await _wxLogin(code)
@@ -184,11 +161,9 @@ export const useTokenStore = defineStore(
       }
     }
 
-    /**
-     * 退出登录 并 删除用户信息
-     */
+
     const logout = async () => {
-      // 先清除本地缓存和状态（必须在调用后端注销 API 之前），防止 _logout 请求再次 401 触发死循环
+
       updateNowTime()
       uni.removeStorageSync('accessTokenExpireTime')
       uni.removeStorageSync('refreshTokenExpireTime')
@@ -198,7 +173,7 @@ export const useTokenStore = defineStore(
       const userStore = useUserStore()
       userStore.clearUserInfo()
 
-      // 清空所有与用户相关的本地缓存显示数据（钱包、作品、聊天会话），避免登出/失效后仍展示旧数据
+
       try {
         const { useWalletStore } = await import('@/store/wallet')
         const { useWorksStore } = await import('@/store/works')
@@ -226,10 +201,7 @@ export const useTokenStore = defineStore(
       }
     }
 
-    /**
-     * 刷新token
-     * @returns 刷新结果
-     */
+
     const refreshToken = async () => {
       if (!isDoubleTokenMode) {
         console.error('单token模式不支持刷新token')
@@ -237,7 +209,7 @@ export const useTokenStore = defineStore(
       }
 
       try {
-        // 安全检查，确保refreshToken存在
+
         if (!isDoubleTokenRes(tokenInfo.value) || !tokenInfo.value.refreshToken) {
           throw new Error('无效的refreshToken')
         }
@@ -257,14 +229,9 @@ export const useTokenStore = defineStore(
       }
     }
 
-    /**
-     * 获取有效的token
-     * 注意：在computed中不直接调用异步函数，只做状态判断
-     * 实际的刷新操作应由调用方处理
-     * 建议这样使用 tokenStore.updateNowTime().validToken
-     */
+
     const getValidToken = computed(() => {
-      // token已过期，返回空
+
       if (isTokenExpired.value) {
         return ''
       }
@@ -277,9 +244,7 @@ export const useTokenStore = defineStore(
       }
     })
 
-    /**
-     * 检查是否有登录信息（不考虑token是否过期）
-     */
+
     const hasLoginInfo = computed(() => {
       if (!tokenInfo.value) {
         return false
@@ -292,18 +257,12 @@ export const useTokenStore = defineStore(
       }
     })
 
-    /**
-     * 检查是否已登录且token有效
-     * 建议这样使用tokenStore.updateNowTime().hasLogin
-     */
+
     const hasValidLogin = computed(() => {
       return hasLoginInfo.value && !isTokenExpired.value
     })
 
-    /**
-     * 尝试获取有效的token，如果过期且可刷新，则刷新token
-     * @returns 有效的token或空字符串
-     */
+
     const tryGetValidToken = async (): Promise<string> => {
       updateNowTime()
       if (!getValidToken.value && isDoubleTokenMode && !isRefreshTokenExpired.value) {
@@ -320,27 +279,27 @@ export const useTokenStore = defineStore(
     }
 
     return {
-      // 核心API方法
+
       login,
       wxLogin,
       logout,
 
-      // 认证状态判断（最常用的）
+
       hasLogin: hasValidLogin,
 
-      // 内部系统使用的方法
+
       refreshToken,
       tryGetValidToken,
       validToken: getValidToken,
 
-      // 调试或特殊场景可能需要直接访问的信息
+
       tokenInfo,
       setTokenInfo,
       updateNowTime,
     }
   },
   {
-    // 添加持久化配置，确保刷新页面后token信息不丢失
+
     persist: true,
   },
 )

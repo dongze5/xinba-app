@@ -1,16 +1,16 @@
 import path from 'node:path'
 import process from 'node:process'
-// manifest.config.ts
+
 import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 import { loadEnv } from 'vite'
 
-// 手动解析命令行参数获取 mode
+
 function getMode() {
   const args = process.argv.slice(2)
   const modeFlagIndex = args.findIndex(arg => arg === '--mode')
-  return modeFlagIndex !== -1 ? args[modeFlagIndex + 1] : args[0] === 'build' ? 'production' : 'development' // 默认 development
+  return modeFlagIndex !== -1 ? args[modeFlagIndex + 1] : args[0] === 'build' ? 'production' : 'development'
 }
-// 获取环境变量的范例
+
 const env = loadEnv(getMode(), path.resolve(process.cwd(), 'env'))
 const {
   VITE_APP_TITLE,
@@ -19,7 +19,7 @@ const {
   VITE_APP_PUBLIC_BASE,
   VITE_FALLBACK_LOCALE,
 } = env
-// console.log('manifest.config.ts env:', env)
+
 
 export default defineManifestConfig({
   'name': VITE_APP_TITLE,
@@ -28,13 +28,13 @@ export default defineManifestConfig({
   'versionName': '1.0.0',
   'versionCode': '100',
   'transformPx': false,
-  'locale': VITE_FALLBACK_LOCALE, // 'zh-Hans'
+  'locale': VITE_FALLBACK_LOCALE,
   'h5': {
     router: {
       base: VITE_APP_PUBLIC_BASE,
     },
   },
-  /* 5+App特有相关 */
+
   'app-plus': {
     usingComponents: true,
     nvueStyleCompiler: 'uni-app',
@@ -48,11 +48,11 @@ export default defineManifestConfig({
       autoclose: true,
       delay: 0,
     },
-    /* 模块配置 */
+
     modules: {},
-    /* 应用发布信息 */
+
     distribute: {
-      /* android打包配置 */
+
       android: {
         minSdkVersion: 21,
         targetSdkVersion: 30,
@@ -75,32 +75,32 @@ export default defineManifestConfig({
           '<uses-permission android:name="android.permission.WRITE_SETTINGS"/>',
         ],
       },
-      /* ios打包配置 */
+
       ios: {},
-      /* SDK配置 */
+
       sdkConfigs: {},
     },
   },
-  /* 快应用特有相关 */
+
   'quickapp': {},
-  /* 小程序特有相关 */
+
   'mp-weixin': {
     appid: VITE_WX_APPID,
     setting: {
       urlCheck: false,
-      // 是否启用 ES6 转 ES5
+
       es6: true,
       minified: true,
     },
     optimization: {
       subPackages: true,
     },
-    // 是否合并组件虚拟节点外层属性，uni-app 3.5.1+ 开始支持。目前仅支持 style、class 属性。
-    // 默认不开启（undefined），这里设置为开启。
+
+
     mergeVirtualHostAttributes: true,
-    // styleIsolation: 'shared',
+
     usingComponents: true,
-    // __usePrivacyCheck__: true,
+
   },
   'mp-alipay': {
     usingComponents: true,
@@ -108,7 +108,7 @@ export default defineManifestConfig({
     optimization: {
       subPackages: true,
     },
-    // 解决支付宝小程序开发工具报错 【globalThis is not defined】
+
     compileOptions: {
       globalObjectMode: 'enable',
       transpile: {

@@ -15,7 +15,7 @@ const curManage = ref<number | string | null>(null)
 const showSheet = ref(false)
 
 onShow(() => {
-  // 后端就绪可在此 voiceStore.refreshMyVoices()
+
 })
 
 function goRecord() {
@@ -60,7 +60,7 @@ function del() {
 
 <template>
   <view class="min-h-screen bg-[#f5f7f9]">
-    <!-- 主视觉区（标题由系统原生导航栏 definePage 显示"我的声音"） -->
+
     <view class="pt-[40px] px-[24px] pb-[32px] text-center">
       <view class="text-[28px] font-medium text-[#2C2C2A] tracking-[-0.5px] leading-[1.25] mb-[10px]">声音收藏夹</view>
       <view class="text-[13px] text-[#888780] mb-[28px] leading-[1.6]">你复刻的每一个音色，都安静地保存在这里</view>
@@ -70,14 +70,14 @@ function del() {
       </view>
     </view>
 
-    <!-- 分区标签 -->
+
     <view class="flex items-center gap-[8px] px-[24px] pt-[4px]">
       <view class="w-[3px] h-[14px] bg-[#22D386] rounded-[2px]" />
       <text class="text-[13px] font-medium text-[#5F5E5A] tracking-[1px]">我的音色</text>
       <text v-if="myVoices.length" class="text-[11px] text-white bg-[#22D386] min-w-[18px] h-[18px] leading-[18px] text-center rounded-[9px] px-[5px]">{{ myVoices.length }}</text>
     </view>
 
-    <!-- 音色列表 -->
+
     <view v-if="myVoices.length" class="px-[8px]">
       <view
         v-for="v in myVoices" :key="v.id"
@@ -102,14 +102,14 @@ function del() {
       </view>
     </view>
 
-    <!-- 空状态 -->
+
     <view v-else class="flex flex-col items-center text-center py-[48px] px-[40px] rounded-[16px] border border-dashed border-[#e4e6eb] bg-white my-[24px] mx-[8px]">
       <view class="h-12 w-12 rounded-full bg-[#f4f5f7] flex items-center justify-center text-lg mb-2">🎙️</view>
       <view class="text-[12px] font-semibold text-[#b2b8c2] mb-[4px]">还没有复刻音色</view>
       <view class="text-[11px] text-[#b2b8c2] leading-[1.7] max-w-[220px] whitespace-pre-line">录制一段 10–30 秒的语音，\n就能拥有一个专属的 AI 音色</view>
     </view>
 
-    <!-- 管理弹层 -->
+
     <view v-if="showSheet" class="fixed inset-0 z-50 bg-black/40 flex items-end" @click="closeSheet">
       <view class="w-full bg-white rounded-t-[20px] pt-[8px] px-[8px] pb-[24px]" @click.stop>
         <view class="w-[40px] h-[4px] bg-[#E4E6EB] rounded-[2px] mx-auto mt-[8px] mb-[4px]" />
