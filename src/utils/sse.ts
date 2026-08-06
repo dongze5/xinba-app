@@ -47,6 +47,7 @@ export function sseRequest(options: SSEOptions): SSEController {
 
   let buffer = '' // 用于拼接不完整的 chunk
   let finished = false
+  let lastChunkAt = Date.now() // 最后收到 chunk 的时间，用于诊断连接静默时长
 
   const requestTask = uni.request({
     url: fullUrl,
@@ -55,10 +56,15 @@ export function sseRequest(options: SSEOptions): SSEController {
     header,
     responseType: 'arraybuffer',
     enableChunked: true,
-    timeout: 120000,
+    // 微信小程序 request 的 timeout 是「请求总时长」上限（最大 300000ms），
+    // 流式 SSE 连接持续接收不算完成，Dify 工作流跑得久（长回复/生成图片）容易触顶，
+    // 故直接拉满 5 分钟，避免「Error: timeout」中断聊天
+    timeout: 300000,
     success: () => {
       // 流正常结束（服务端关闭连接）
       if (!finished) {
+        const silentMs = Date.now() - lastChunkAt
+        console.log(`[sse] HTTP连接关闭(success) 距最后收到数据已静默 ${silentMs}ms t=${Date.now()}`)
         finished = true
         // 处理 buffer 中剩余数据
         flushBuffer()
@@ -68,6 +74,8 @@ export function sseRequest(options: SSEOptions): SSEController {
     fail: (err) => {
       if (!finished) {
         finished = true
+        // 打印请求地址与错误（timeout/网络），便于定位是哪个接口超时
+        console.error(`[sse] 请求失败 ${url}（timeout/网络异常）:`, err)
         onError?.(err)
       }
     },
@@ -119,7 +127,8 @@ export function sseRequest(options: SSEOptions): SSEController {
       onMessage?.(event, parsed)
     }
     catch {
-      // 非 JSON 数据，原样传递
+      // 非 JSON 数据（常见于网关/错误页文本，如 502 HTML），原样透传并打印便于排查
+      console.error('[sse] 消息体 JSON 解析失败，已原样透传（可能为错误页/网关响应）:', dataStr.slice(0, 500))
       onMessage?.(event, dataStr)
     }
   }
@@ -127,6 +136,7 @@ export function sseRequest(options: SSEOptions): SSEController {
   // 监听分块数据
   requestTask.onChunkReceived((res: { data: ArrayBuffer }) => {
     if (finished) return
+    lastChunkAt = Date.now()
 
     // ArrayBuffer → 字符串
     const text = arrayBufferToString(res.data)

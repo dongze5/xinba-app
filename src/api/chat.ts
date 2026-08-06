@@ -100,3 +100,12 @@ export function sendMessageSSE(
     ...callbacks,
   })
 }
+
+/**
+ * 停止当前流式生成
+ * 前端 abort 只断开了 HTTP 连接，后端 Dify 流仍会跑完并保存/扣积分；
+ * 调用此接口通知后端立即中断当前活跃的 Dify 流式任务，实现真正的停止
+ */
+export function stopChatStream() {
+  return http.post<void>('/chat/stop')
+}

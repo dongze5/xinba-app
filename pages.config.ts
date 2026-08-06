@@ -15,6 +15,7 @@ export default defineUniPages({
       '^xb-(.*)': '@/components/xb-$1/xb-$1.vue',
       '^(?!z-paging-refresh|z-paging-load-more)z-paging(.*)':
         'z-paging/components/z-paging$1/z-paging$1.vue',
+      '^mp-html$': 'mp-html/dist/uni-app/components/mp-html/mp-html.vue',
     },
   },
   // tabbar 的配置统一在 “./src/tabbar/config.ts” 文件中

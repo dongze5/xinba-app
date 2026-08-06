@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { useChatStore } from '@/store/chat'
 import { storeToRefs } from 'pinia'
 import { useRequireLogin } from '@/composables/useRequireLogin'
+import { marked } from 'marked'
 
 defineOptions({
   name: 'ChatDetail',
@@ -73,6 +74,40 @@ const scrollToBottom = () => {
   }, 500)
 }
 
+// 单条 AI 回复的 markdown/图片渲染（或图片异步加载）完成后触发：
+// 此时该条内容高度才稳定，若用户仍在底部则平滑补滚一次，避免一次性滚动停在半路。
+// 借助 mp-html 的 load 事件在「内容稳定点」补滚，而非靠定时猴跳，避免画面闪烁。
+const onMdLoaded = () => {
+  if (userIsAtBottom.value) scrollToBottom()
+}
+
+// AI 流式"空闲"判断：Dify 工作流在节点间/调内部模型时无任何 SSE 事件（无 agent_thought），
+// 此时 msg.streaming 仍 true 但 t/thinking 不再流入，页面会出现"AI 死机"的死寂感。
+// 通过"最后一条 AI 消息的 t/thinking 在 1.5s 内无新内容流入"判断 AI 进入思考/内部调用期，
+// 触发底部"AI 正在思考中…"动画，覆盖工作流静默期（Agent 模式的静默同样受益）。
+const isAiIdle = ref(false)
+let idleTimer: ReturnType<typeof setTimeout> | null = null
+const AI_IDLE_DELAY = 1500
+
+const markAiBusy = () => {
+  isAiIdle.value = false
+  if (idleTimer) {
+    clearTimeout(idleTimer)
+    idleTimer = null
+  }
+  idleTimer = setTimeout(() => {
+    if (isStreaming.value) isAiIdle.value = true
+  }, AI_IDLE_DELAY)
+}
+
+const resetAiIdle = () => {
+  isAiIdle.value = false
+  if (idleTimer) {
+    clearTimeout(idleTimer)
+    idleTimer = null
+  }
+}
+
 // 监听消息列表变化，自动滚动到底部
 watch(
   () => currentChat.value?.msgs.length,
@@ -83,7 +118,7 @@ watch(
   { immediate: true },
 )
 
-// 监听流式内容变化（仅在智能跟随开启状态下，自动下滚跟随吐字）
+// 监听流式内容变化（仅在智能跟随开启状态下，自动下滚跟随吐字；同时重置 isAiIdle 计时）
 watch(
   () => {
     const msgs = currentChat.value?.msgs
@@ -95,8 +130,21 @@ watch(
     if (isStreaming.value && userIsAtBottom.value) {
       scrollToBottom()
     }
+    // 每次最后一条 AI 消息内容变化（t/thinking 流入），重置空闲计时：说明 AI 在吐字，非静默思考期
+    markAiBusy()
   },
 )
+
+// 监听流式开关：流开始时启动 idle 计时（处理流一上来就静默的场景，比如工作流等内部模型），
+// 流结束时清掉状态与计时器，避免动画残留
+watch(isStreaming, (val) => {
+  if (val) {
+    markAiBusy()
+  }
+  else {
+    resetAiIdle()
+  }
+})
 
 // 监听临时会话 ID 向后端真实会话 ID 的映射同步变化，以更新页面引用
 watch(
@@ -171,7 +219,6 @@ onLoad(async (options: Record<string, string | undefined>) => {
   // 加载历史消息并自动移动到底部
   await chatStore.loadHistory(sessionId.value)
   userIsAtBottom.value = true
-  setTimeout(() => scrollToBottom(), 150)
 
   // 监听键盘高度变化（配合 adjust-position="false" 防止标题被顶出）
   uni.onKeyboardHeightChange((res: { height: number }) => {
@@ -179,8 +226,18 @@ onLoad(async (options: Record<string, string | undefined>) => {
   })
 })
 
+// 页面隐藏（被覆盖/切后台）时停流：SSE 连接与 isStreaming 均为 store 全局态，
+// 若页面隐藏后流继续跑，isStreaming 会卡 true，导致其他聊天页显示停止按钮且无法发送（navigateTo 堆叠场景）
+onHide(() => {
+  chatStore.stopStreaming()
+})
+
 onUnload(() => {
   uni.offKeyboardHeightChange()
+  resetAiIdle()
+  // 退出聊天页必须停止当前流式请求，否则残留的后台连接会持续推送、isStreaming 卡 true，
+  // 其他聊天页发送按钮会一直显示为停止按钮且无法发消息
+  chatStore.stopStreaming()
 })
 
 // 发送消息
@@ -217,6 +274,31 @@ const currentModelLabel = computed(() => {
   return model?.modelDescribe || currentModel.value || 'dify'
 })
 
+// markdown 渲染：AI 回复用 mp-html（npm 包经 easycom 自动引入，基础版即可）渲染。
+// 因基础版不含 markdown 插件，故前端用 marked 把 markdown 文本先转成 HTML 再交给 mp-html。
+// 配色/排版贴合现有绿白主题：container-style 控制容器，tag-style 控制各标签默认样式。
+const mdContainerStyle =
+  'font-size:15px;line-height:1.7;color:#1a1a1a;word-break:break-word;overflow-wrap:anywhere;'
+const mdTagStyle: Record<string, string> = {
+  pre: 'background:#f5f7f9;border-radius:8px;padding:12px 14px;margin:8px 0;overflow-x:auto;font-size:13px;',
+  code: 'font-family:Menlo,Consolas,monospace;background:#f5f7f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#c7254e;',
+  table: 'border-collapse:collapse;width:100%;margin:8px 0;font-size:13px;',
+  th: 'border:1px solid #e5e5e5;padding:6px 8px;background:#f5f7f9;font-weight:600;',
+  td: 'border:1px solid #e5e5e5;padding:6px 8px;',
+  blockquote: 'border-left:3px solid #22D386;padding:4px 12px;margin:8px 0;color:#666;background:#f4faf6;border-radius:4px;',
+  h1: 'font-size:18px;font-weight:700;margin:12px 0 8px;line-height:1.4;',
+  h2: 'font-size:16px;font-weight:700;margin:10px 0 6px;line-height:1.4;',
+  h3: 'font-size:15px;font-weight:700;margin:8px 0 4px;',
+  h4: 'font-size:14px;font-weight:700;margin:6px 0 4px;',
+  a: 'color:#07C160;text-decoration:underline;',
+  ul: 'padding-left:20px;margin:6px 0;',
+  ol: 'padding-left:20px;margin:6px 0;',
+  li: 'margin:3px 0;',
+  p: 'margin:6px 0;',
+  hr: 'border:none;border-top:1px solid #e5e5e5;margin:12px 0;',
+  img: 'max-width:100%;border-radius:8px;',
+}
+
 // 统一消息文本解析函数：兼容实时流、本地旧缓存、数据库历史记录等所有数据源
 const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
   if (msg.m) return { t: msg.t || '', thinking: '' }
@@ -244,6 +326,63 @@ const getParsedMsg = (msg: { t?: string; thinking?: string; m: boolean }) => {
     thinking,
   }
 }
+
+// 前端用 marked 把 markdown 文本转成 HTML，再交给 mp-html 渲染（基础版即支持 HTML 渲染，无需 build 插件）。
+// breaks:true 让单换行生效，gfm:true 支持表格；异常时降级为原文，避免整条消息渲染失败。
+// 图片处理的关键点：
+//  1) 流式途中（streaming=true）mp-html 对 <img> 异步加载会被高频 content 更新反复打断，导致图片出不来；
+//     故流式时先把所有图片相关内容（标准 ![alt](url)、链接式 [xxx.png](url)、裸 http(s):// 地址、HTML <img>）
+//     替换成占位「图片生成中…」，流结束（streaming=false、内容稳定）后一次性渲染完整版。
+//  2) Dify 返回的图片地址可能是「URL 编码形式」（https%3A%2F%2F...，%2F 即 /），且可能是链接语法或裸地址；
+//     marked 对编码地址不会 autolink，原样漏出会显示成一串 %2F 编码文本（用户报「一直循环打印 2F%2F%」）。
+//     故流结束前：解码图片地址（decodeURIComponent）+ 统一转成标准图片语法 ![名称](解码URL)，
+//     确保最终渲染成 <img> 图片而非超链接/编码文本。
+const MD_IMG_STREAM_RE =
+  /!\[[^\]]*\]\([^)\s]*\)|\[[^\]]*\]\([^)\s]*\.(?:png|jpe?g|gif|webp|bmp)[^)\s]*\)|https?(?:%3A%2F%2F|:\/\/)[^\s<>"')]*\.(?:png|jpe?g|gif|webp|bmp)/gi
+// 流结束统一转换：分组 1=是否带 !（标准图片），2=alt/链接文本，3=括号内 URL，4=裸 URL（无 markdown 包裹）
+const MD_IMG_ALL_RE =
+  /(!?)\[([^\]]*)\]\(([^)\s]*)\)|(https?(?:%3A%2F%2F|:\/\/)[^\s<>"')]*\.(?:png|jpe?g|gif|webp|bmp))/gi
+
+// 图片地址解码：URL 编码（%xx）还原为真实地址，mp-html 才能正常加载；解码失败时原样返回
+const decodeImgUrl = (url: string): string => {
+  if (!url) return url
+  try {
+    return decodeURIComponent(url.trim())
+  } catch {
+    return url.trim()
+  }
+}
+
+const convertImgMd = (src: string): string => {
+  return src.replace(MD_IMG_ALL_RE, (match, bang, text, url, bareUrl) => {
+    // 裸图片地址（无 markdown 语法包裹）：转成标准图片语法
+    if (bareUrl) return `![图片](${decodeImgUrl(bareUrl)})`
+    // 括号形式：仅当 URL 含图片扩展名才按图片处理（普通链接保持原样）
+    if (url && /\.(?:png|jpe?g|gif|webp|bmp)/i.test(url)) {
+      const alt = text || '图片'
+      return `![${alt}](${decodeImgUrl(url)})`
+    }
+    return match
+  })
+}
+
+const renderMd = (md?: string, streaming = false): string => {
+  if (!md) return ''
+  let src = md
+  if (streaming) {
+    // 流式途中：图片尚未稳定，所有图片相关内容先占位，避免露出原始地址/链接/编码文本
+    src = src.replace(/<img\b[^>]*>/gi, '图片生成中…').replace(MD_IMG_STREAM_RE, '图片生成中…')
+  } else {
+    // 流结束：各类图片语法统一转标准图片语法 + 解码地址，确保渲染成图片
+    src = convertImgMd(src)
+  }
+  try {
+    return marked.parse(src, { breaks: true, gfm: true }) as string
+  } catch {
+    return src
+  }
+}
+
 
 /**
  * 小程序原生 <text> 组件对连续无空格字符（代码/URL）不会触发词内换行，
@@ -327,18 +466,48 @@ const wrapLongText = (text?: string): string => {
                   class="mt-2.5 border-l-2 border-l-solid border-l-[#22D386] pl-2.5 text-[12px] text-[#666666] leading-relaxed whitespace-pre-wrap"
                 >
                   <text user-select style="user-select: auto;">{{ getParsedMsg(msg).thinking }}</text>
+                  <!-- 思考中动画：流式进行时提示 AI 仍在深度思考 -->
+                  <view v-if="msg.streaming" class="flex items-center gap-1.5 mt-2">
+                    <view class="dot-bounce" style="animation-delay: 0ms" />
+                    <view class="dot-bounce" style="animation-delay: 150ms" />
+                    <view class="dot-bounce" style="animation-delay: 300ms" />
+                  </view>
                 </view>
               </view>
 
-              <!-- 消息正文（长按可选中复制：微信原生 user-select + H5 覆盖全局 user-select:none） -->
-              <text v-if="getParsedMsg(msg).t" class="whitespace-pre-wrap" user-select style="user-select: auto;">{{ wrapLongText(getParsedMsg(msg).t) }}</text>
+              <!-- 消息正文：AI 回复用 mp-html 渲染（marked 先把 markdown 转成 HTML，再交给 mp-html 渲染标题/列表/表格/代码块/行内 code 等），
+                   用户消息仍是纯文本（用户一般不写 md）。流式时 content 实时变化，每次 marked 重新转 HTML 后渲染 -->
+              <template v-if="!msg.m">
+                <mp-html
+                  v-if="getParsedMsg(msg).t"
+                  :content="renderMd(getParsedMsg(msg).t, msg.streaming)"
+                  :container-style="mdContainerStyle"
+                  :tag-style="mdTagStyle"
+                  :selectable="true"
+                  @load="onMdLoaded"
+                />
+              </template>
+              <text
+                v-else-if="getParsedMsg(msg).t"
+                class="whitespace-pre-wrap"
+                user-select
+                style="user-select: auto;"
+              >{{ wrapLongText(getParsedMsg(msg).t) }}</text>
 
-              <!-- 流式加载动画（仅在未吐出任何思考过程与正文内容时展示） -->
-              <view v-if="msg.streaming && !getParsedMsg(msg).t && !getParsedMsg(msg).thinking" class="flex items-center gap-1.5 py-1">
+              <!-- 流式加载/思考动画：①发送后尚未吐出任何内容（等待首个 token）时立即显示，给用户即时反馈；
+                   ②流式中途进入静默期（Dify 工作流节点间/调内部模型，isAiIdle 即 1.5s 无新内容）时显示。
+                   仅对最后一条 AI 消息生效；与思考区内嵌动画（Agent 模式）互补不冲突。 -->
+              <view
+                v-if="msg.streaming && !msg.m && index === currentChat.msgs.length - 1 && (
+                  (!getParsedMsg(msg).t && !getParsedMsg(msg).thinking)
+                  || (isAiIdle && !getParsedMsg(msg).thinking)
+                )"
+                class="flex items-center gap-1.5 py-1"
+              >
                 <view class="dot-bounce" style="animation-delay: 0ms" />
                 <view class="dot-bounce" style="animation-delay: 150ms" />
                 <view class="dot-bounce" style="animation-delay: 300ms" />
-<!--                <text class="text-xs text-[#22D386] ml-1">AI 正在思考中…</text>-->
+                <text class="text-xs text-[#22D386] ml-1">AI 正在思考中…</text>
               </view>
             </view>
           </view>

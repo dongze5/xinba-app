@@ -3,7 +3,7 @@ import type { IModelItem, ISendDTO, ISessionItem } from '@/api/chat'
 import type { IQuickEntryItem } from '@/api/quickEntry'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { createSession, deleteSession, getMessageList, getModelList, getSessionList, sendMessageSSE } from '@/api/chat'
+import { createSession, deleteSession, getMessageList, getModelList, getSessionList, sendMessageSSE, stopChatStream } from '@/api/chat'
 import { getQuickEntryList } from '@/api/quickEntry'
 import { useTokenStore } from '@/store/token'
 
@@ -62,6 +62,16 @@ export const useChatStore = defineStore(
     }
 
     let activeSSE: SSEController | null = null
+    /** 打字机渲染定时器句柄（必须显式清除，否则停止/完成后泄漏） */
+    let activeRenderTimer: any = null
+
+    /** 清除打字机渲染定时器 */
+    const clearRenderTimer = () => {
+      if (activeRenderTimer) {
+        clearInterval(activeRenderTimer)
+        activeRenderTimer = null
+      }
+    }
 
     // ========== 模型 ==========
     /** 加载模型列表，默认选中 dify */
@@ -239,8 +249,6 @@ export const useChatStore = defineStore(
         const res = await getSessionList({ pageNum: 1, pageSize: 50 })
         const rows: ISessionItem[] = (res && (res as any).rows) || []
 
-        console.log('💡 [SESSION-LIST-TIME-CHECK] 接口返回全量 rows =', rows)
-
         const newConvs: Record<string, Conversation> = {}
         for (const item of rows) {
           const id = String(item.id)
@@ -269,7 +277,14 @@ export const useChatStore = defineStore(
     // ========== 发送消息（SSE 流式） ==========
     const sendMessage = (sessionId: string, text: string) => {
       const conv = conversations.value[sessionId]
-      if (!conv || isStreaming.value) return
+      if (!conv) {
+        console.warn('[chat] 发送消息失败：会话不存在', sessionId)
+        return
+      }
+      if (isStreaming.value) {
+        console.warn('[chat] 发送被忽略：上一条仍在流式输出中', sessionId)
+        return
+      }
 
       // 推入用户消息
       conv.msgs.push({ m: true, t: text })
@@ -292,7 +307,6 @@ export const useChatStore = defineStore(
       // 用于平滑吐字的打字机缓冲区
       let streamTextBuffer = ''
       let streamReasoningBuffer = ''
-      let renderIntervalId: any = null
       let isNetworkDone = false
       let isThinking = false // 标记当前是否处于 <think> 标签内
 
@@ -333,15 +347,8 @@ export const useChatStore = defineStore(
         }
       }
 
-      const clearRenderInterval = () => {
-        if (renderIntervalId) {
-          clearInterval(renderIntervalId)
-          renderIntervalId = null
-        }
-      }
-
       // 开启 30ms 节流渲染定时器
-      renderIntervalId = setInterval(() => {
+      activeRenderTimer = setInterval(() => {
         let hasMore = false
 
         if (streamReasoningBuffer.length > 0) {
@@ -359,7 +366,7 @@ export const useChatStore = defineStore(
 
         // 当网络传输已结束且缓冲区文字完全吐完时，正式完成
         if (isNetworkDone && !hasMore && streamReasoningBuffer.length === 0 && streamTextBuffer.length === 0) {
-          clearRenderInterval()
+          clearRenderTimer()
           finishStream(aiMsg)
         }
       }, 30)
@@ -368,13 +375,16 @@ export const useChatStore = defineStore(
         isNetworkDone = true
         // 如果缓冲区为空，直接收尾
         if (streamReasoningBuffer.length === 0 && streamTextBuffer.length === 0) {
-          clearRenderInterval()
+          clearRenderTimer()
           finishStream(aiMsg)
         }
       }
 
       activeSSE = sendMessageSSE(sendDTO, {
         onMessage: (event, data) => {
+          // [诊断] 打印每个 SSE 事件类型/内容/时间，定位 FunctionCalling 场景下 done 是否提前
+          console.log(`[chat] SSE事件 会话=${sessionId} event=${event} t=${Date.now()} data=${JSON.stringify(data)?.slice(0, 200)}`)
+
           if (event === 'session') {
             // 后端 SseEmitterManager 将整个 SseEventDto 序列化成 JSON 发送，
             // data 为对象 {event:'session', content:'真实会话ID'}，真实 id 在 content 字段
@@ -420,20 +430,28 @@ export const useChatStore = defineStore(
             handleDone()
           }
           else if (event === 'error') {
+            // 后端主动下发 error 事件：聊天失败（含余额不足前置拦截），打印原始错误体便于排查
+            console.error('[chat] 收到后端 error 事件，聊天失败:', data)
             isNetworkDone = true
-            aiMsg.t = aiMsg.t || '抱歉，请求出错了，请重试'
-            clearRenderInterval()
+            // 优先展示后端下发的具体原因（如「积分余额不足，请先充值后再聊天」），
+            // SseEventDto.error() 写入的是 error 字段（不是 content），前端取 data.error
+            aiMsg.t = aiMsg.t || String(data?.error ?? data?.content ?? data ?? '抱歉，请求出错了，请重试')
+            clearRenderTimer()
             finishStream(aiMsg)
           }
         },
         onDone: () => {
+          console.log(`[chat] HTTP连接关闭(success) 会话=${sessionId} t=${Date.now()}`)
           handleDone()
         },
         onError: (err) => {
-          console.error('SSE 请求失败:', err)
+          // 网络层或请求异常导致聊天失败（含 timeout 超时），打印上下文（哪条消息、哪个会话）便于排查
+          console.error('[chat] SSE 请求失败（网络/异常）:', { sessionId, content: text, err })
+          // 前端已断连，但后端 Dify 流可能仍在跑（会保存完整回复并扣积分），通知后端立即取消
+          stopChatStream().catch(() => {})
           isNetworkDone = true
           aiMsg.t = aiMsg.t || '网络异常，请稍后重试'
-          clearRenderInterval()
+          clearRenderTimer()
           finishStream(aiMsg)
         },
       })
@@ -443,7 +461,13 @@ export const useChatStore = defineStore(
     const finishStream = (aiMsg: Message) => {
       if (!aiMsg.streaming) return
       aiMsg.streaming = false
-      if (!aiMsg.t) aiMsg.t = '（无回复内容）'
+      // [诊断] 正式结束流式，打印正文长度，定位 FunctionCalling 场景下是否提前结束
+      console.log(`[chat] finishStream 正式结束 正文长度=${aiMsg.t?.length || 0} t=${Date.now()}`)
+      if (!aiMsg.t) {
+        aiMsg.t = '（无回复内容）'
+        // 流式结束却无正文：疑似后端空回复/中途失败，打印便于排查
+        console.warn('[chat] 流式结束但 AI 未返回任何正文，疑似空回复/失败:', aiMsg)
+      }
       isStreaming.value = false
       activeSSE = null
     }
@@ -453,7 +477,13 @@ export const useChatStore = defineStore(
       if (activeSSE) {
         activeSSE.abort()
         activeSSE = null
+        // 通知后端立即中断当前 Dify 流式任务：abort 只断开了 HTTP 连接，
+        // 若后端 Dify 流不中断，会继续跑完并保存完整回复/扣积分（"假停止"）。
+        // 接口幂等（后端找不到活跃流时忽略），失败也无需处理，放后台静默执行
+        stopChatStream().catch(() => {})
       }
+      // 关键：清除打字机渲染定时器，否则定时器泄漏、已收文字继续被吐出、"(已停止)" 标记被覆盖
+      clearRenderTimer()
       isStreaming.value = false
       // 标记所有 streaming 消息为完成
       Object.values(conversations.value).forEach((conv) => {
@@ -474,9 +504,9 @@ export const useChatStore = defineStore(
     // ========== 辅助函数 ==========
     const getDefaultGreeting = (name: string): string => {
       const greetings: Record<string, string> = {
-        '智能创作助手': '你好！我是你的智能助手。今天想聊点什么，还是需要帮你生成内容？',
+        '智能创作助手': '你好呀！我是你的专属智能助手。无论是出门前帮你看看天气，还是闲暇时为你深度梳理最新资讯，我都在你身边。今天想聊点什么呢？',
         '智能翻译': '需要翻译什么内容呢？支持 30+ 种语言～',
-        '策划脑暴': '你好！我是你的智能策划脑暴助手。我可以帮你进行品牌起名、撰写营销方案或进行创意脑暴。今天想创意脑暴点什么？',
+        '策划脑暴': '嗨！我是你的贴心智能助手~ 无论是替你把关公司资质、定制舒心的出行计划，还是搜罗最前沿的资讯，我都样样在行。有我在，大小事务都能轻松搞定。今天想让我陪你做点什么？',
         '周易八卦': '你好！我是你的智能周易八卦推演助手。太极生两仪，两仪生四象，四象生八卦。请问您今日想占卜何事？',
       }
       return greetings[name] || '你好！我是你的智能助手。今天想聊点什么？'

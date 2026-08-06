@@ -21,9 +21,10 @@ export function getCloneStatus(taskId: number | string) {
   return http.get<any>('/voice/clone/status', { taskId })
 }
 
-/** TTS 合成：返回音频地址字符串（preview=true 为试听，不扣积分、不存历史） */
+/** TTS 合成：返回音频地址字符串（preview=true 为试听，不扣积分、不存历史）。
+ *  合成可能耗时较长（TTS 生成），显式加大超时到 120s，避免小程序默认 60s 触发「Error: timeout」 */
 export function synth(dto: { text: string; voiceId: string | number; preview?: boolean; prompt?: string; speechRate?: number }) {
-  return http.post<string>('/voice/synth', dto)
+  return http.post<string>('/voice/synth', dto, undefined, undefined, { timeout: 120000 })
 }
 
 /** 合成历史列表（后端 VoiceSynthHistoryVo[]：id/voiceId/voiceName/text/audioUrl/createTime） */

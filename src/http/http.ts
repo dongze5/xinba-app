@@ -132,7 +132,12 @@ export function http<T>(options: CustomRequestOptions) {
               icon: 'none',
               title: errorMsg,
             })
-            return reject(responseData.data)
+            // reject 时附带后端 msg：调用方可用 err.msg/err.message 展示具体原因（如"积分不足，无法合成语音"），
+            // 避免调用方只拿到 data 而丢失错误信息、退化成固定文案（如"合成失败，请重试"）
+            const errData = responseData.data
+            return reject(typeof errData === 'object' && errData !== null
+              ? { ...errData, msg: errorMsg, message: errorMsg }
+              : { msg: errorMsg, message: errorMsg })
           }
 
           if (responseData.data !== undefined) {
@@ -154,6 +159,8 @@ export function http<T>(options: CustomRequestOptions) {
       },
       // 响应失败
       fail(err) {
+        // 打印请求地址与错误，便于定位 timeout/网络失败是哪个接口
+        console.error(`[http] 请求失败 ${options.url}（timeout/网络异常）:`, err)
         uni.showToast({
           icon: 'none',
           title: '网络错误，换个网络试试',
