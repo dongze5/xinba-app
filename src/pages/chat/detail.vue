@@ -19,7 +19,6 @@ const chatStore = useChatStore()
 const { conversations, isStreaming, modelList, currentModel } = storeToRefs(chatStore)
 const { requireLogin } = useRequireLogin()
 
-
 const sessionId = ref('')
 const chatName = ref('智能聊天')
 const inputValue = ref('')
@@ -32,15 +31,12 @@ const currentChat = computed(() => {
   return conversations.value[sessionId.value] || null
 })
 
-
 const userIsAtBottom = ref(true)
 let lastScrollTop = 0
-
 
 const handleScrollToLower = () => {
   userIsAtBottom.value = true
 }
-
 
 const lastScrollInfo = ref<{ scrollTop: number; scrollHeight: number } | null>(null)
 const scrollViewHeight = ref(0)
@@ -79,11 +75,9 @@ const scrollToBottom = () => {
       scrollToBottom()
       return
     }
-    // 滚动后验证是否真的到底：内容（mp-html 渲染/图片异步加载）可能又撑高，没到底则补滚
     verifyScrollBottom()
-  }, 500)
+  }, 555)
 }
-
 
 const VERIFY_MAX = 8
 const verifyScrollBottom = () => {
@@ -114,20 +108,13 @@ const verifyScrollBottom = () => {
   setTimeout(() => verifyScrollBottom(), 250)
 }
 
-
-
-
 const onMdLoaded = () => {
   if (userIsAtBottom.value) scrollToBottom()
 }
 
-
-
-
-
 const isAiIdle = ref(false)
 let idleTimer: ReturnType<typeof setTimeout> | null = null
-const AI_IDLE_DELAY = 1500
+const AI_IDLE_DELAY = 2000
 
 const markAiBusy = () => {
   isAiIdle.value = false
@@ -148,7 +135,6 @@ const resetAiIdle = () => {
   }
 }
 
-
 watch(
   () => currentChat.value?.msgs.length,
   () => {
@@ -157,7 +143,6 @@ watch(
   },
   { immediate: true },
 )
-
 
 watch(
   () => {
@@ -174,8 +159,6 @@ watch(
     markAiBusy()
   },
 )
-
-
 
 watch(isStreaming, (val) => {
   if (val) {
@@ -195,7 +178,6 @@ watch(
     }
   },
 )
-
 
 onLoad(async (options: Record<string, string | undefined>) => {
   if (options?.name) {
@@ -230,7 +212,6 @@ onLoad(async (options: Record<string, string | undefined>) => {
     }
   }
 
-
   let targetModelName = ''
   if (options?.modelName) {
     targetModelName = decodeURIComponent(options.modelName)
@@ -243,7 +224,6 @@ onLoad(async (options: Record<string, string | undefined>) => {
     }
   }
 
-
   if (targetModelName) {
     chatStore.setModel(targetModelName)
     if (conversations.value[sessionId.value]) {
@@ -251,11 +231,9 @@ onLoad(async (options: Record<string, string | undefined>) => {
     }
   }
 
-
   if (modelList.value.length === 0) {
     chatStore.loadModels()
   }
-
 
   await chatStore.loadHistory(sessionId.value)
   userIsAtBottom.value = true
@@ -271,8 +249,6 @@ onLoad(async (options: Record<string, string | undefined>) => {
   })
 })
 
-
-
 onHide(() => {
   chatStore.stopStreaming()
 })
@@ -280,7 +256,6 @@ onHide(() => {
 onUnload(() => {
   uni.offKeyboardHeightChange()
   resetAiIdle()
-
 
   chatStore.stopStreaming()
 })
@@ -318,8 +293,6 @@ const currentModelLabel = computed(() => {
   const model = modelList.value.find(m => m.modelName === currentModel.value)
   return model?.modelDescribe || currentModel.value || 'dify'
 })
-
-
 
 
 const mdContainerStyle =
@@ -501,8 +474,7 @@ const wrapLongText = (text?: string): string => {
 
               <template v-if="!msg.m">
                 <mp-html
-                  v-if="getParsedMsg(msg).t"
-                  :content="renderMd(getParsedMsg(msg).t, msg.streaming)"
+                  :content="renderMd(getParsedMsg(msg).t || '', msg.streaming)"
                   :container-style="mdContainerStyle"
                   :tag-style="mdTagStyle"
                   :selectable="true"
@@ -519,14 +491,14 @@ const wrapLongText = (text?: string): string => {
               <view
                 v-if="msg.streaming && !msg.m && index === currentChat.msgs.length - 1 && (
                   (!getParsedMsg(msg).t && !getParsedMsg(msg).thinking)
-                  || (isAiIdle && !getParsedMsg(msg).thinking)
+                  || isAiIdle
                 )"
                 class="flex items-center gap-1.5 py-1"
               >
                 <view class="dot-bounce" style="animation-delay: 0ms" />
                 <view class="dot-bounce" style="animation-delay: 150ms" />
                 <view class="dot-bounce" style="animation-delay: 300ms" />
-                <text class="text-xs text-[#22D386] ml-1">AI 正在思考中…</text>
+<!--                <text class="text-xs text-[#22D386] ml-1">思考中</text>-->
               </view>
             </view>
           </view>
@@ -549,20 +521,28 @@ const wrapLongText = (text?: string): string => {
       </view>
     </scroll-view>
 
-    <view class="flex-shrink-0 bg-[#EDEDED] border-t border-t-solid border-t-[#E5E5E5] px-3.5 pt-2.5" :style="{ paddingBottom: keyboardHeight > 0 ? keyboardHeight + 'px' : '32px' }" @touchmove.stop.prevent>
-      <view class="flex items-center gap-2.5 bg-white rounded-[22px] px-3.5 py-2 shadow-sm">
-        <input
-          v-model="inputValue"
-          type="text"
-          placeholder="输入你想说的…"
-          placeholder-style="color: #aab0b8; font-size: 15px;"
-          maxlength="2000"
-          confirm-type="send"
-          :adjust-position="false"
-          :disabled="isStreaming"
-          class="flex-1 h-9 px-2 text-[15px] outline-none text-[#1a1a1a] bg-transparent"
-          @confirm="handleSend"
-        />
+    <view class="flex-shrink-0 bg-[#EDEDED] border-t border-t-solid border-t-[#E5E5E5] px-3.5 pt-2.5" :style="{ paddingBottom: keyboardHeight > 0 ? (keyboardHeight + 12) + 'px' : '32px' }">
+      <view class="flex items-center gap-2.5 bg-white rounded-[22px] px-3.5 py-2.5 shadow-sm">
+        <view class="relative flex-1">
+          <textarea
+            v-model="inputValue"
+            auto-height
+            disable-default-padding
+            placeholder=" "
+            maxlength="2000"
+            confirm-type="send"
+            :adjust-position="false"
+            :show-confirm-bar="false"
+            :disabled="isStreaming"
+            class="w-full min-h-[24px] max-h-[120px] px-2 text-[16px] leading-[24px] outline-none text-[#1a1a1a] bg-transparent"
+            @confirm="handleSend"
+          />
+          <text
+            v-if="!inputValue"
+            class="absolute left-2 z-0 pointer-events-none text-[16px] leading-[24px] text-[#aab0b8]"
+            style="top:50%;transform:translateY(-50%);"
+          >输入你想说的…</text>
+        </view>
 
         <button
           class="h-9 w-9 flex items-center justify-center rounded-full flex-shrink-0 active:opacity-90 transition-colors"

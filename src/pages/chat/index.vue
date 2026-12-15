@@ -98,7 +98,6 @@ const chatList = computed(() => {
         unread: 0,
       }
     })
-    .reverse()
 })
 
 

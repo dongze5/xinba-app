@@ -274,7 +274,6 @@ const recentChats = computed(() => {
       }
     })
     .filter(chat => chat.hasInteractive)
-    .reverse()
     .slice(0, 1)
 })
 
